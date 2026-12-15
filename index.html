@@ -85,4 +85,387 @@
       gap: 12px; margin-bottom: 24px;
     }
     .topbar h2 { margin: 0; font-size: 22px; }
-    .status-group
+    .status-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .badge {
+      padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: #fef3c7; color: #92400e;
+    }
+    .badge.online { background: var(--success-bg); color: var(--success-text); }
+    .badge.offline { background: var(--danger-bg); color: var(--danger-text); }
+
+    .btn-panic {
+      background: #ef4444; color: #fff; border: none; padding: 8px 16px;
+      border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-panic:hover { background: #dc2626; }
+
+    /* การ์ดข้อมูลสถิติ */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px 20px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+
+    /* การ์ดควบคุม */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px;
+    }
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .panel-title { font-size: 16px; font-weight: 700; margin: 0; }
+
+    /* สวิตช์แบบเลื่อน */
+    .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #cbd5e1; transition: .3s; border-radius: 34px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
+      background-color: white; transition: .3s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    input:checked + .slider { background-color: var(--primary); }
+    input:checked + .slider:before { transform: translateX(24px); }
+
+    /* ปุ่มสีด่วน & ตัวเลือกเอฟเฟกต์ */
+    .color-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .swatch {
+      width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #cbd5e1; cursor: pointer; transition: transform 0.15s;
+    }
+    .swatch:hover { transform: scale(1.12); }
+    input[type="color"] {
+      width: 36px; height: 32px; border: none; background: none; cursor: pointer; padding: 0;
+    }
+    .range-group { margin-bottom: 16px; }
+    .range-header { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+    .effect-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .effect-btn {
+      padding: 9px; border: 1px solid var(--border); background: #f8fafc;
+      border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text);
+    }
+    .effect-btn.active { background: #eff6ff; border-color: var(--primary); color: var(--primary); }
+
+    /* รายการ Relay */
+    .relay-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px; background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 10px;
+    }
+    .relay-item:last-child { margin-bottom: 0; }
+    .relay-name { font-weight: 600; font-size: 15px; display: block; }
+    .relay-pin { font-size: 12px; color: var(--muted); }
+
+    /* บันทึกเหตุการณ์ */
+    .log-box {
+      max-height: 220px; overflow-y: auto; background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; font-size: 13px;
+    }
+    .log-entry { padding: 6px 0; border-bottom: 1px dashed #e2e8f0; display: flex; justify-content: space-between; }
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 768px) {
+      .app-layout { flex-direction: column; }
+      .sidebar { width: 100%; flex-direction: row; align-items: center; padding: 12px 16px; }
+      .nav-list { flex-direction: row; padding: 0; }
+      .brand { border-bottom: none; padding: 0; }
+      .brand-sub { display: none; }
+      .btn-logout { width: auto; padding: 8px 12px; }
+      .main-content { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- หน้าล็อกอิน -->
+  <div class="login-wrapper" id="loginView">
+    <div class="login-card">
+      <div class="lock-icon">🔒</div>
+      <h1>ESP32-S3 Control</h1>
+      <p>กรอกรหัสผ่าน 6 หลักเพื่อเข้าสู่ระบบ</p>
+      <input type="password" id="pinInput" class="pin-input" maxlength="6" placeholder="••••••" onkeyup="if(event.key==='Enter') checkLogin()" />
+      <button class="btn-primary" onclick="checkLogin()">เข้าสู่ระบบ</button>
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+  </div>
+
+  <!-- หน้า Dashboard หลัก -->
+  <div class="app-layout hidden" id="dashboardView">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-logo">S3</div>
+          <div>
+            <span class="brand-name">ESP32-S3</span>
+            <span class="brand-sub">Smart IoT Panel</span>
+          </div>
+        </div>
+        <ul class="nav-list">
+          <li class="nav-item active" onclick="switchTab('control', this)">🎛️ แผงควบคุม</li>
+          <li class="nav-item" onclick="switchTab('logs', this)">📜 ประวัติคำสั่ง</li>
+        </ul>
+      </div>
+      <button class="btn-logout" onclick="logout()">ออกจากระบบ</button>
+    </aside>
+
+    <main class="main-content">
+      <div class="topbar">
+        <div>
+          <h2>แผงควบคุมอุปกรณ์</h2>
+        </div>
+        <div class="status-group">
+          <span class="badge" id="mqttBadge">● คลาวด์: กำลังเชื่อมต่อ...</span>
+          <span class="badge offline" id="boardBadge">● บอร์ด: ออฟไลน์</span>
+          <button class="btn-panic" onclick="sendAllOff()">ปิดทั้งหมด (OFF)</button>
+        </div>
+      </div>
+
+      <!-- แถบข้อมูลสถานะบอร์ด -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">สัญญาณ Wi-Fi (RSSI)</div>
+          <div class="stat-val" id="statRssi">-- dBm</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">เวลาทำงานต่อเนื่อง</div>
+          <div class="stat-val" id="statUptime">00:00:00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">หน่วยความจำว่าง (Heap)</div>
+          <div class="stat-val" id="statHeap">-- KB</div>
+        </div>
+      </div>
+
+      <!-- แท็บ 1: ควบคุมไฟและรีเลย์ -->
+      <div id="tabControl" class="grid-2">
+        <!-- กล่องควบคุมไฟ RGB LED -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title">💡 ไฟ RGB LED บนบอร์ด (GPIO 48)</h3>
+            <label class="switch">
+              <input type="checkbox" id="ledPowerToggle" onchange="sendCmd('led/power', this.checked ? 'ON' : 'OFF', 'สวิตช์ไฟ RGB')">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div style="font-size:13px; font-weight:600; margin-bottom:8px;">เลือกสีไฟ</div>
+          <div class="color-row">
+            <div class="swatch" style="background:#ffffff;" onclick="setColor('#ffffff')" title="สีขาว"></div>
+            <div class="swatch" style="background:#ef4444;" onclick="setColor('#ef4444')" title="สีแดง"></div>
+            <div class="swatch" style="background:#22c55e;" onclick="setColor('#22c55e')" title="สีเขียว"></div>
+            <div class="swatch" style="background:#0096ff;" onclick="setColor('#0096ff')" title="สีฟ้า"></div>
+            <div class="swatch" style="background:#a855f7;" onclick="setColor('#a855f7')" title="สีม่วง"></div>
+            <div class="swatch" style="background:#f97316;" onclick="setColor('#f97316')" title="สีส้ม"></div>
+            <input type="color" id="colorPicker" value="#0096ff" onchange="setColor(this.value)" title="เลือกสีเอง">
+          </div>
+
+          <div class="range-group">
+            <div class="range-header">
+              <span>ความสว่าง</span>
+              <span id="brightVal">100%</span>
+            </div>
+            <input type="range" id="brightSlider" min="5" max="100" value="100" oninput="document.getElementById('brightVal').textContent=this.value+'%'" onchange="sendCmd('led/brightness', this.value, 'ปรับความสว่าง '+this.value+'%')">
+          </div>
+
+          <div style="font-size:13px; font-weight:600; margin-bottom:8px;">โหมดเอฟเฟกต์ไฟ</div>
+          <div class="effect-grid">
+            <button class="effect-btn active" id="eff-solid" onclick="setEffect('solid')">ไฟนิ่ง (Solid)</button>
+            <button class="effect-btn" id="eff-blink" onclick="setEffect('blink')">ไฟกระพริบ (Blink)</button>
+            <button class="effect-btn" id="eff-breath" onclick="setEffect('breath')">ไฟหายใจ (Breath)</button>
+            <button class="effect-btn" id="eff-rainbow" onclick="setEffect('rainbow')">ไฟรุ้ง (Rainbow)</button>
+          </div>
+        </div>
+
+        <!-- กล่องควบคุมรีเลย์ 3 ช่อง -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title">⚡ ควบคุมเอาต์พุต Relay (3 ช่อง)</h3>
+          </div>
+
+          <div class="relay-item">
+            <div>
+              <span class="relay-name">Relay ช่องที่ 1</span>
+              <span class="relay-pin">ขา GPIO 4</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="relay1Toggle" onchange="sendCmd('relay/1', this.checked ? 'ON' : 'OFF', 'Relay 1')">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="relay-item">
+            <div>
+              <span class="relay-name">Relay ช่องที่ 2</span>
+              <span class="relay-pin">ขา GPIO 5</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="relay2Toggle" onchange="sendCmd('relay/2', this.checked ? 'ON' : 'OFF', 'Relay 2')">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="relay-item">
+            <div>
+              <span class="relay-name">Relay ช่องที่ 3</span>
+              <span class="relay-pin">ขา GPIO 6</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="relay3Toggle" onchange="sendCmd('relay/3', this.checked ? 'ON' : 'OFF', 'Relay 3')">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- แท็บ 2: บันทึกประวัติการทำงาน -->
+      <div id="tabLogs" class="panel hidden">
+        <div class="panel-header">
+          <h3 class="panel-title">📜 ประวัติการสั่งงานล่าสุด</h3>
+          <button class="btn-logout" style="width:auto;" onclick="document.getElementById('logBox').innerHTML=''">ล้างประวัติ</button>
+        </div>
+        <div class="log-box" id="logBox">
+          <div class="log-entry"><span>ระบบพร้อมบันทึกคำสั่ง</span><span class="log-time">--:--:--</span></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const CORRECT_PIN = "889900";
+    let client = null;
+    let baseTopic = "";
+
+    window.onload = () => {
+      const saved = sessionStorage.getItem("esp_auth_pin");
+      if (saved === CORRECT_PIN) unlockApp(saved);
+    };
+
+    function checkLogin() {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (pin === CORRECT_PIN) {
+        sessionStorage.setItem("esp_auth_pin", pin);
+        unlockApp(pin);
+      } else {
+        document.getElementById("errorMsg").textContent = "รหัสผ่านไม่ถูกต้อง";
+        document.getElementById("pinInput").value = "";
+      }
+    }
+
+    function unlockApp(pin) {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashboardView").classList.remove("hidden");
+      connectMQTT(pin);
+    }
+
+    function logout() {
+      sessionStorage.removeItem("esp_auth_pin");
+      if (client) client.end();
+      location.reload();
+    }
+
+    function switchTab(tab, el) {
+      document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('tabControl').classList.toggle('hidden', tab !== 'control');
+      document.getElementById('tabLogs').classList.toggle('hidden', tab !== 'logs');
+    }
+
+    function addLog(text) {
+      const box = document.getElementById('logBox');
+      const now = new Date().toLocaleTimeString('th-TH');
+      const div = document.createElement('div');
+      div.className = 'log-entry';
+      div.innerHTML = `<span>${text}</span><span class="log-time">${now}</span>`;
+      box.prepend(div);
+    }
+
+    function formatUptime(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function connectMQTT(pin) {
+      baseTopic = `basssbm/${pin}/esp32s3/`;
+      client = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+
+      client.on('connect', () => {
+        const badge = document.getElementById('mqttBadge');
+        badge.textContent = '● คลาวด์: เชื่อมต่อแล้ว';
+        badge.classList.add('online');
+        client.subscribe(baseTopic + 'state');
+        client.subscribe(baseTopic + 'status');
+        addLog('เชื่อมต่อคลาวด์สำเร็จ');
+      });
+
+      client.on('message', (topic, message) => {
+        const msg = message.toString();
+        if (topic === baseTopic + 'status') {
+          const bBadge = document.getElementById('boardBadge');
+          if (msg === 'ONLINE') {
+            bBadge.textContent = '● บอร์ด: ออนไลน์';
+            bBadge.className = 'badge online';
+          } else {
+            bBadge.textContent = '● บอร์ด: ออฟไลน์';
+            bBadge.className = 'badge offline';
+          }
+        } else if (topic === baseTopic + 'state') {
+          try {
+            const data = JSON.parse(msg);
+            document.getElementById('ledPowerToggle').checked = data.led;
+            document.getElementById('colorPicker').value = data.color;
+            document.getElementById('brightSlider').value = data.brightness;
+            document.getElementById('brightVal').textContent = data.brightness + '%';
+            document.getElementById('relay1Toggle').checked = data.r1;
+            document.getElementById('relay2Toggle').checked = data.r2;
+            document.getElementById('relay3Toggle').checked = data.r3;
+
+            document.getElementById('statRssi').textContent = data.rssi + ' dBm';
+            document.getElementById('statUptime').textContent = formatUptime(data.uptime);
+            document.getElementById('statHeap').textContent = data.heap + ' KB';
+
+            document.querySelectorAll('.effect-btn').forEach(b => b.classList.remove('active'));
+            const activeEff = document.getElementById('eff-' + data.effect);
+            if (activeEff) activeEff.classList.add('active');
+          } catch (e) {}
+        }
+      });
+    }
+
+    function sendCmd(subtopic, payload, label) {
+      if (!client) return;
+      client.publish(baseTopic + 'cmd/' + subtopic, String(payload));
+      addLog(`สั่งงาน: ${label} -> ${payload}`);
+    }
+
+    function setColor(hex) {
+      document.getElementById('colorPicker').value = hex;
+      sendCmd('led/color', hex, 'เปลี่ยนสีไฟ ' + hex);
+    }
+
+    function setEffect(eff) {
+      document.querySelectorAll('.effect-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('eff-' + eff).classList.add('active');
+      sendCmd('led/effect', eff, 'โหมดเอฟเฟกต์ ' + eff);
+    }
+
+    function sendAllOff() {
+      sendCmd('all_off', '1', 'สั่งปิดอุปกรณ์ทั้งหมด');
+    }
+  </script>
+</body>
+</html>
