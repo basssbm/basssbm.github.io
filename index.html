@@ -29,15 +29,14 @@
     h1 { font-size: 22px; margin: 0 0 6px; }
     p { font-size: 14px; color: #64748b; margin: 0 0 22px; }
 
-    /* หน้าล็อกอิน */
     input[type="password"] {
       width: 100%;
       padding: 13px 16px;
       border: 1px solid #cbd5e1;
       border-radius: 10px;
-      font-size: 16px;
+      font-size: 18px;
       text-align: center;
-      letter-spacing: 3px;
+      letter-spacing: 4px;
       margin-bottom: 14px;
       outline: none;
     }
@@ -61,7 +60,6 @@
       min-height: 18px;
     }
 
-    /* หน้าควบคุม */
     .conn-badge {
       display: inline-block;
       background: #fef3c7;
@@ -87,7 +85,6 @@
     .label-title { font-weight: 600; font-size: 16px; display: block; }
     .label-sub { font-size: 13px; color: #64748b; }
 
-    /* สวิตช์แบบเลื่อน */
     .switch { position: relative; display: inline-block; width: 58px; height: 32px; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
@@ -117,16 +114,14 @@
   </style>
 </head>
 <body>
-  <!-- กล่องที่ 1: หน้าล็อกอิน -->
   <div class="card" id="loginCard">
     <h1>เข้าสู่ระบบควบคุม</h1>
     <p>กรุณากรอกรหัสผ่านเพื่อใช้งาน ESP32-S3</p>
-    <input type="password" id="pinInput" placeholder="กรอกรหัสผ่าน" onkeyup="if(event.key==='Enter') checkLogin()" />
+    <input type="password" id="pinInput" placeholder="••••••" onkeyup="if(event.key==='Enter') checkLogin()" />
     <button class="btn-primary" onclick="checkLogin()">เข้าสู่ระบบ</button>
     <div class="error-msg" id="errorMsg"></div>
   </div>
 
-  <!-- กล่องที่ 2: หน้าควบคุมอุปกรณ์ (ซ่อนไว้จนกว่าจะล็อกอินผ่าน) -->
   <div class="card hidden" id="controlCard">
     <div class="conn-badge" id="connStatus">● กำลังเชื่อมต่อเซิร์ฟเวอร์...</div>
     <h1>ESP32-S3 Control</h1>
@@ -147,13 +142,11 @@
   </div>
 
   <script>
-    // ตั้งรหัสผ่านให้ตรงกับตัวแปร secret_pin ในโค้ด ESP32-S3
-    const CORRECT_PIN = "123456"; 
+    const CORRECT_PIN = "889900"; 
     let client = null;
     let topicCmd = "";
     let topicState = "";
 
-    // ตรวจสอบว่าเคยล็อกอินค้างไว้ในแท็บนี้หรือไม่
     window.onload = () => {
       const savedPin = sessionStorage.getItem("esp_auth_pin");
       if (savedPin === CORRECT_PIN) {
