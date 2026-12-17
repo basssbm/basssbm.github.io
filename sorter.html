@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Smart Color Sorter v11</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      margin: 0; background: #f8fafc; color: #1e293b;
+      height: 100vh; display: flex; flex-direction: column;
+    }
+
+    /* หน้าล็อกอิน (Light Mode) */
+    #loginOverlay {
+      position: fixed; inset: 0; background: #f1f5f9;
+      display: flex; justify-content: center; align-items: center; z-index: 999;
+    }
+    .login-card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 32px 28px; width: 90%; max-width: 380px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.06); text-align: center;
+    }
+    .login-card h2 { margin: 0 0 8px; color: #0f172a; font-size: 22px; }
+    .login-card p { margin: 0 0 20px; color: #64748b; font-size: 14px; }
+    .input-box {
+      width: 100%; padding: 12px 14px; border: 1px solid #cbd5e1;
+      border-radius: 10px; font-size: 16px; margin-bottom: 14px; outline: none;
+    }
+    .input-box:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    .btn-login {
+      width: 100%; padding: 12px; background: #2563eb; color: #fff;
+      border: none; border-radius: 10px; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .btn-login:hover { background: #1d4ed8; }
+    .err-msg { color: #dc2626; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+    /* แถบด้านบนหลังล็อกอิน */
+    #topBar {
+      display: none; background: #ffffff; border-bottom: 1px solid #e2e8f0;
+      padding: 10px 20px; justify-content: space-between; align-items: center;
+    }
+    .btn-logout {
+      padding: 6px 14px; background: #fee2e2; color: #dc2626;
+      border: none; border-radius: 8px; font-weight: 600; cursor: pointer;
+    }
+
+    /* พื้นที่แสดงหน้า Dashboard */
+    #dashboardFrame {
+      display: none; width: 100%; flex: 1; border: none; background: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- หน้าล็อกอิน -->
+  <div id="loginOverlay">
+    <div class="login-card">
+      <h2>ColorSorter v11</h2>
+      <p>กรุณาใส่รหัสผ่านเพื่อเข้าดูระบบคัดแยกสี</p>
+      <input type="password" id="pwdInput" class="input-box" placeholder="รหัสผ่าน..." onkeypress="if(event.key==='Enter') checkLogin()">
+      <button class="btn-login" onclick="checkLogin()">เข้าสู่ระบบ</button>
+      <div class="err-msg" id="errMsg"></div>
+    </div>
+  </div>
+
+  <!-- แถบควบคุมหลังล็อกอิน -->
+  <div id="topBar">
+    <strong style="color:#0f172a;">ColorSorter v11 — Remote Access</strong>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <a id="openDirect" href="#" target="_blank" style="font-size:13px; color:#2563eb; text-decoration:none;">เปิดเต็มจอ ↗</a>
+      <button class="btn-logout" onclick="logout()">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <!-- Iframe ดึงหน้าเว็บจาก cloudflared -->
+  <iframe id="dashboardFrame" src=""></iframe>
+
+  <script>
+    // ==================== ตั้งค่าตรงนี้ ====================
+    const ACCESS_PASSWORD = "1234";  // เปลี่ยนรหัสผ่านตามต้องการได้
+    const TUNNEL_URL = "https://reaction-photographic-observer-skirt.trycloudflare.com";
+    // ======================================================
+
+    function checkLogin() {
+      const val = document.getElementById("pwdInput").value;
+      if (val === ACCESS_PASSWORD) {
+        document.getElementById("loginOverlay").style.display = "none";
+        document.getElementById("topBar").style.display = "flex";
+        document.getElementById("dashboardFrame").style.display = "block";
+        document.getElementById("dashboardFrame").src = TUNNEL_URL;
+        document.getElementById("openDirect").href = TUNNEL_URL;
+        document.getElementById("errMsg").textContent = "";
+      } else {
+        document.getElementById("errMsg").textContent = "รหัสผ่านไม่ถูกต้อง ลองใหม่อีกครั้ง";
+      }
+    }
+
+    function logout() {
+      document.getElementById("dashboardFrame").src = "";
+      document.getElementById("dashboardFrame").style.display = "none";
+      document.getElementById("topBar").style.display = "none";
+      document.getElementById("pwdInput").value = "";
+      document.getElementById("loginOverlay").style.display = "flex";
+    }
+  </script>
+</body>
+</html>
