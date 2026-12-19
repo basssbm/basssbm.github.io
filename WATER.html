@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Water Control</title>
+  <!-- MQTT.js -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background: #f1f5f9;
+      color: #1e293b;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .app { width: 100%; max-width: 420px; }
+    .card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      margin-bottom: 14px;
+    }
+    .hidden { display: none !important; }
+    h2, h3 { margin: 0 0 12px 0; color: #0f172a; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 9px;
+      border-radius: 9px;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #ffffff;
+      color: #2563eb;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .input:focus { border-color: #2563eb; }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sm { width: auto; padding: 6px 12px; font-size: 0.8rem; border-radius: 8px; }
+    .btn-danger { background: #dc2626; }
+    .btn-outline { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-success { background: #16a34a; }
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .badge.online { background: #dcfce7; color: #15803d; }
+    .badge.offline { background: #fee2e2; color: #b91c1c; }
+    .alert-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+    .code-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #0f172a;
+      margin-top: 10px;
+      white-space: pre-wrap;
+    }
+    /* Sliding Toggle Switch */
+    .switch { position: relative; display: inline-block; width: 58px; height: 32px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: #cbd5e1; transition: .25s; border-radius: 99px;
+    }
+    .slider:before {
+      content: ""; position: absolute; height: 24px; width: 24px; left: 4px; bottom: 4px;
+      background: #fff; transition: .25s; border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    input:checked + .slider { background: #2563eb; }
+    input:checked + .slider:before { transform: translateX(26px); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .stat {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.78rem; color: #64748b; }
+    .stat-val { font-size: 1.05rem; font-weight: 700; color: #0f172a; margin-top: 4px; }
+    .control-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 12px;
+    }
+    .log-list {
+      max-height: 160px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      color: #475569;
+      padding-left: 16px;
+      margin: 0;
+    }
+    .log-list li { margin-bottom: 6px; }
+    .name-edit { cursor: pointer; border-bottom: 1px dashed #94a3b8; }
+    .saved-chip {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 0.78rem;
+      margin: 4px 4px 0 0;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- หน้า Login / สร้าง ID ใหม่ -->
+  <div id="authView" class="card">
+    <h2>💧 Smart Water Control</h2>
+
+    <div class="tabs">
+      <button id="tabLogin" class="tab-btn active" onclick="switchAuthTab('login')">เข้าสู่ระบบ</button>
+      <button id="tabRegister" class="tab-btn" onclick="switchAuthTab('register')">สร้าง ID ใหม่</button>
+    </div>
+
+    <!-- ฟอร์มเข้าสู่ระบบ -->
+    <div id="loginForm">
+      <input id="inputId" class="input" type="text" placeholder="ID กลุ่มบอร์ด (เช่น home01)">
+      <input id="inputPass" class="input" type="password" placeholder="รหัสผ่าน">
+      <button class="btn" onclick="doLogin()">เข้าสู่ระบบ</button>
+
+      <div id="savedListWrap" class="hidden" style="margin-top:12px;">
+        <div style="font-size:0.78rem;color:#64748b;">ID ที่บันทึกไว้บน Cloud:</div>
+        <div id="savedChips"></div>
+      </div>
+    </div>
+
+    <!-- ฟอร์มสร้าง ID ใหม่ -->
+    <div id="registerForm" class="hidden">
+      <input id="regId" class="input" type="text" placeholder="ตั้งชื่อ ID ใหม่ (ภาษาอังกฤษ/ตัวเลข เช่น farm01)">
+      <input id="regPass" class="input" type="password" placeholder="ตั้งรหัสผ่าน">
+      <input id="regPass2" class="input" type="password" placeholder="ยืนยันรหัสผ่านอีกครั้ง">
+      <button class="btn btn-success" onclick="doRegister()">สร้าง ID และบันทึกลง Cloud</button>
+
+      <div id="regResult" class="hidden">
+        <div class="code-box" id="espSnippet"></div>
+        <button class="btn btn-sm btn-outline" style="width:100%;margin-top:8px;" onclick="copySnippet()">คัดลอกโค้ดไปวางใน ESP32-S3</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าควบคุมหลัก -->
+  <div id="appView" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;">
+            <span id="deviceName" class="name-edit" onclick="renameDevice()" title="แตะเพื่อเปลี่ยนชื่อ">ปั๊มน้ำหลัก</span>
+          </h3>
+          <div style="font-size:0.78rem;color:#64748b;">ID: <span id="showId"></span></div>
+        </div>
+        <button class="btn btn-sm btn-outline" onclick="doLogout()">สลับ ID</button>
+      </div>
+
+      <div class="row" style="margin-bottom:12px;">
+        <span id="boardBadge" class="badge offline">⚪ บอร์ด Offline</span>
+        <span id="wifiBadge" class="badge">Wi-Fi: -- dBm</span>
+      </div>
+
+      <div id="alertBox" class="alert-box hidden">
+        <div class="row">
+          <span><b>⚠️ Dry-Run Alert:</b> ตัดปั๊มเพราะน้ำไม่ไหล</span>
+          <button class="btn btn-sm btn-danger" onclick="sendCmd('RESET')">Reset</button>
+        </div>
+      </div>
+
+      <div class="control-box row">
+        <div>
+          <div style="font-weight:600;">สวิตช์ปั๊มน้ำ</div>
+          <div id="pumpStateText" style="font-size:0.8rem;color:#64748b;">ปิดอยู่</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="pumpToggle" onchange="onTogglePump(this)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="control-box row">
+        <div>
+          <div style="font-weight:600;">โหมดอัตโนมัติ (Auto)</div>
+          <div style="font-size:0.8rem;color:#64748b;">คุมตามเซนเซอร์ระดับน้ำ</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="autoToggle" onchange="onToggleAuto(this)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="grid-2">
+        <div class="stat">
+          <div class="stat-label">ระดับน้ำ</div>
+          <div class="stat-val" id="waterLevel">--</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Pressure Switch</div>
+          <div class="stat-val" id="pressureState">--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:1rem;">⏱️ ตั้งเวลาปิดอัตโนมัติ (Timer)</h3>
+      <div class="row">
+        <input id="timerMin" class="input" type="number" min="1" max="180" value="15" style="margin:0;">
+        <button class="btn btn-sm" style="white-space:nowrap;padding:12px 16px;" onclick="startTimer()">เปิดตามเวลา (นาที)</button>
+      </div>
+      <div id="countdownText" style="font-size:0.82rem;color:#2563eb;margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <h3 style="font-size:1rem;margin:0;">⚡ พลังงานและค่าไฟ (คำนวณจากมอเตอร์)</h3>
+        <button class="btn btn-sm btn-outline" onclick="resetEnergy()">รีเซ็ต</button>
+      </div>
+      <div class="grid-2" style="margin-top:0;margin-bottom:10px;">
+        <div>
+          <div class="stat-label" style="margin-bottom:4px;">กำลังมอเตอร์ (Watt)</div>
+          <input id="motorWatt" class="input" type="number" value="750" style="margin:0;padding:8px 10px;" onchange="savePowerCfg()">
+        </div>
+        <div>
+          <div class="stat-label" style="margin-bottom:4px;">ค่าไฟ (บาท/หน่วย)</div>
+          <input id="elecRate" class="input" type="number" step="0.1" value="4.5" style="margin:0;padding:8px 10px;" onchange="savePowerCfg()">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="stat">
+          <div class="stat-label">พลังงานที่ใช้สะสม</div>
+          <div class="stat-val" id="energyKwh">0.000 kWh</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">ค่าไฟสะสม (โดยประมาณ)</div>
+          <div class="stat-val" id="energyCost">0.00 บาท</div>
+        </div>
+      </div>
+      <div style="font-size:0.8rem;color:#64748b;margin-top:8px;text-align:center;">
+        รอบปัจจุบัน: <b id="runTimeText">00:00:00</b>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <h3 style="font-size:1rem;margin:0;">📋 ประวัติการทำงาน (Cloud Sync)</h3>
+        <button class="btn btn-sm btn-outline" onclick="clearLog()">ล้าง</button>
+      </div>
+      <ul id="logList" class="log-list"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ====== Firebase Config ของโปรเจกต์ BAMMIMESV ======
+  const firebaseConfig = {
+    apiKey: "AIzaSyBs1TAlQ3FW929Gah11wB8pVBKgvNOAoZA",
+    authDomain: "bammimesv.firebaseapp.com",
+    databaseURL: "https://bammimesv-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "bammimesv",
+    storageBucket: "bammimesv.firebasestorage.app",
+    messagingSenderId: "694025246873",
+    appId: "1:694025246873:web:7a865ea041b37c15620008",
+    measurementId: "G-1EQB5XEYEH"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  const DEVICE_ID = "pump01";
+  let client = null;
+  let userId = "";
+  let userPass = "";
+
+  // ดึงรายชื่อ ID ทั้งหมดจาก Firebase มาแสดงเป็นปุ่มลัด
+  function loadCloudAccountChips() {
+    db.ref("accounts").on("value", (snap) => {
+      const data = snap.val() || {};
+      const keys = Object.keys(data);
+      const wrap = document.getElementById("savedListWrap");
+      const box = document.getElementById("savedChips");
+      if (keys.length === 0) {
+        wrap.classList.add("hidden");
+        return;
+      }
+      wrap.classList.remove("hidden");
+      box.innerHTML = "";
+      keys.forEach(k => {
+        const span = document.createElement("span");
+        span.className = "saved-chip";
+        span.textContent = k;
+        span.onclick = () => {
+          document.getElementById("inputId").value = k;
+          document.getElementById("inputPass").focus();
+        };
+        box.appendChild(span);
+      });
+    });
+  }
+  loadCloudAccountChips();
+
+  function switchAuthTab(tab) {
+    const isLogin = tab === "login";
+    document.getElementById("tabLogin").classList.toggle("active", isLogin);
+    document.getElementById("tabRegister").classList.toggle("active", !isLogin);
+    document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
+    document.getElementById("registerForm").classList.toggle("hidden", isLogin);
+  }
+
+  async function doRegister() {
+    const id = document.getElementById("regId").value.trim();
+    const pass = document.getElementById("regPass").value.trim();
+    const pass2 = document.getElementById("regPass2").value.trim();
+    if (!id || !pass) return alert("กรุณากรอก ID และรหัสผ่านให้ครบครับ");
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) return alert("ID ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข - และ _");
+    if (pass !== pass2) return alert("รหัสผ่านทั้ง 2 ช่องไม่ตรงกันครับ");
+
+    const snap = await db.ref("accounts/" + id).once("value");
+    if (snap.exists()) return alert(`ID "${id}" มีอยู่แล้วครับ กรุณาใช้ชื่ออื่น`);
+
+    await db.ref("accounts/" + id).set({
+      pass: pass,
+      deviceName: "ปั๊มน้ำหลัก",
+      watt: 750,
+      rate: 4.5,
+      createdAt: Date.now()
+    });
+
+    const snippet = `const char* USER_ID  = "${id}";\nconst char* APP_PASS = "${pass}";`;
+    document.getElementById("espSnippet").textContent = snippet;
+    document.getElementById("regResult").classList.remove("hidden");
+    alert(`สร้าง ID "${id}" ลง Cloud เรียบร้อย! คัดลอกค่าด้านล่างไปใส่ใน ESP32-S3 ได้เลยครับ`);
+  }
+
+  function copySnippet() {
+    const text = document.getElementById("espSnippet").textContent;
+    navigator.clipboard.writeText(text).then(() => alert("คัดลอกเรียบร้อยแล้ว!"));
+  }
+
+  async function doLogin() {
+    const id = document.getElementById("inputId").value.trim();
+    const pass = document.getElementById("inputPass").value.trim();
+    if (!id || !pass) return alert("กรุณากรอก ID และรหัสผ่านให้ครบครับ");
+
+    const snap = await db.ref("accounts/" + id).once("value");
+    if (!snap.exists()) return alert("ไม่พบ ID นี้ในระบบครับ");
+    const data = snap.val();
+    if (data.pass !== pass) return alert("รหัสผ่านไม่ถูกต้องครับ");
+
+    userId = id;
+    userPass = pass;
+    localStorage.setItem("water_id", userId);
+    localStorage.setItem("water_pass", userPass);
+    startApp(data);
+  }
+
+  function doLogout() {
+    localStorage.removeItem("water_id");
+    localStorage.removeItem("water_pass");
+    if (client) client.end();
+    location.reload();
+  }
+
+  // โหลด session เดิมอัตโนมัติ
+  (async () => {
+    const savedId = localStorage.getItem("water_id");
+    const savedPass = localStorage.getItem("water_pass");
+    if (savedId && savedPass) {
+      const snap = await db.ref("accounts/" + savedId).once("value");
+      if (snap.exists() && snap.val().pass === savedPass) {
+        userId = savedId;
+        userPass = savedPass;
+        startApp(snap.val());
+      }
+    }
+  })();
+
+  function renameDevice() {
+    const current = document.getElementById("deviceName").textContent;
+    const next = prompt("ตั้งชื่ออุปกรณ์ใหม่:", current);
+    if (next && next.trim()) {
+      document.getElementById("deviceName").textContent = next.trim();
+      db.ref("accounts/" + userId + "/deviceName").set(next.trim());
+    }
+  }
+
+  function savePowerCfg() {
+    const watt = parseFloat(document.getElementById("motorWatt").value) || 750;
+    const rate = parseFloat(document.getElementById("elecRate").value) || 4.5;
+    db.ref("accounts/" + userId).update({ watt, rate });
+  }
+
+  function resetEnergy() {
+    if (confirm("ต้องการรีเซ็ตตัวนับพลังงานสะสมเป็น 0 ใช่ไหม?")) {
+      sendCmd("RESET_ENERGY");
+    }
+  }
+
+  function formatDuration(sec) {
+    const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    return `${h}:${m}:${s}`;
+  }
+
+  function updateEnergyUI(totalSec, currentSec) {
+    const watt = parseFloat(document.getElementById("motorWatt").value) || 0;
+    const rate = parseFloat(document.getElementById("elecRate").value) || 0;
+    const kwh = (watt / 1000.0) * (totalSec / 3600.0);
+    const cost = kwh * rate;
+
+    document.getElementById("energyKwh").textContent = kwh.toFixed(3) + " kWh";
+    document.getElementById("energyCost").textContent = cost.toFixed(2) + " บาท";
+    document.getElementById("runTimeText").textContent = formatDuration(currentSec || 0);
+  }
+
+  function addLog(text) {
+    db.ref("logs/" + userId).push({
+      time: new Date().toLocaleString("th-TH"),
+      msg: text
+    });
+  }
+
+  function clearLog() {
+    if (confirm("ต้องการล้างประวัติทั้งหมดของ ID นี้ใช่ไหม?")) {
+      db.ref("logs/" + userId).remove();
+      document.getElementById("logList").innerHTML = "";
+    }
+  }
+
+  function listenLogs() {
+    const ul = document.getElementById("logList");
+    ul.innerHTML = "";
+    db.ref("logs/" + userId).limitToLast(30).on("child_added", (snap) => {
+      const item = snap.val();
+      const li = document.createElement("li");
+      li.textContent = `[${item.time}] ${item.msg}`;
+      ul.prepend(li);
+    });
+  }
+
+  function startApp(accountData) {
+    document.getElementById("authView").classList.add("hidden");
+    document.getElementById("appView").classList.remove("hidden");
+    document.getElementById("showId").textContent = userId;
+    document.getElementById("deviceName").textContent = accountData.deviceName || "ปั๊มน้ำหลัก";
+    document.getElementById("motorWatt").value = accountData.watt || 750;
+    document.getElementById("elecRate").value = accountData.rate || 4.5;
+
+    listenLogs();
+
+    const topicStatus = `basssbm/${userId}/${DEVICE_ID}/status`;
+    const topicLwt = `basssbm/${userId}/${DEVICE_ID}/lwt`;
+
+    client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
+
+    client.on("connect", () => {
+      client.subscribe(topicStatus);
+      client.subscribe(topicLwt);
+    });
+
+    client.on("message", (topic, msg) => {
+      const payload = msg.toString();
+
+      if (topic === topicLwt) {
+        const badge = document.getElementById("boardBadge");
+        if (payload === "online") {
+          badge.textContent = "🟢 บอร์ด Online";
+          badge.className = "badge online";
+        } else {
+          badge.textContent = "⚪ บอร์ด Offline";
+          badge.className = "badge offline";
+        }
+        return;
+      }
+
+      if (topic === topicStatus) {
+        try {
+          const d = JSON.parse(payload);
+          document.getElementById("pumpToggle").checked = !!d.pump;
+          document.getElementById("pumpStateText").textContent = d.pump ? "กำลังทำงาน" : "ปิดอยู่";
+          document.getElementById("autoToggle").checked = !!d.auto;
+          document.getElementById("waterLevel").textContent = d.level || "--";
+          document.getElementById("pressureState").textContent = d.pressure || "--";
+          document.getElementById("wifiBadge").textContent = `Wi-Fi: ${d.rssi} dBm`;
+
+          const alertBox = document.getElementById("alertBox");
+          if (d.dry_run) alertBox.classList.remove("hidden");
+          else alertBox.classList.add("hidden");
+
+          document.getElementById("countdownText").textContent =
+            d.rem_sec > 0 ? `กำลังนับถอยหลังตัดปั๊ม: เหลือ ${Math.ceil(d.rem_sec / 60)} นาที (${d.rem_sec} วินาที)` : "";
+
+          updateEnergyUI(d.total_sec || 0, d.cur_sec || 0);
+        } catch (e) {}
+      }
+    });
+  }
+
+  function sendCmd(action, extra = {}) {
+    if (!client || !client.connected) return alert("ยังไม่ได้เชื่อมต่อเซิร์ฟเวอร์");
+    const topicCmd = `basssbm/${userId}/${DEVICE_ID}/cmd`;
+    const body = JSON.stringify({ pass: userPass, cmd: action, ...extra });
+    client.publish(topicCmd, body);
+    addLog(`ส่งคำสั่ง: ${action}` + (extra.timer_min ? ` (${extra.timer_min} นาที)` : ""));
+  }
+
+  function onTogglePump(cb) { sendCmd(cb.checked ? "ON" : "OFF"); }
+  function onToggleAuto(cb) { sendCmd(cb.checked ? "AUTO_ON" : "AUTO_OFF"); }
+  function startTimer() {
+    const min = parseInt(document.getElementById("timerMin").value, 10) || 15;
+    sendCmd("TIMER", { timer_min: min });
+  }
+</script>
+</body>
+</html>
