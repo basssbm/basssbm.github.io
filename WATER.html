@@ -99,7 +99,6 @@
       font-size: 0.82rem;
       font-weight: 600;
     }
-    /* Sliding Toggle Switch */
     .switch { position: relative; display: inline-block; width: 54px; height: 30px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
@@ -142,7 +141,6 @@
     }
     .pill.active { background: #2563eb; color: #fff; border-color: #2563eb; }
     .pill:disabled { opacity: 0.45; cursor: not-allowed; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .grid-3 { display: grid; grid-template-columns: 1.2fr 0.8fr 1fr; gap: 6px; }
     .saved-chip {
       display: inline-block;
@@ -172,6 +170,13 @@
       color: #475569;
       padding-left: 16px;
       margin: 0;
+    }
+    .sub-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
     }
   </style>
 </head>
@@ -231,7 +236,7 @@
       <div class="row" style="margin-bottom:8px;">
         <div>
           <h3 style="margin:0;"><span id="deviceName">ปั๊มน้ำ</span></h3>
-          <div style="font-size:0.78rem;color:#64748b;">บอร์ด: <b id="showDeviceId"></b></div>
+          <div style="font-size:0.78rem;color:#64748b;">รหัสบอร์ด (DEVICE_ID): <b id="showDeviceId"></b></div>
         </div>
         <span id="lockBadge" class="badge hidden">🔒 ล็อกอยู่</span>
       </div>
@@ -246,11 +251,11 @@
       </div>
     </div>
 
-    <!-- แท็บสลับ ควบคุม / ตั้งค่าขา GPIO -->
+    <!-- แท็บสลับ ควบคุม / ตั้งค่าขา GPIO & ID บอร์ด -->
     <div class="card">
       <div class="tabs" style="margin-bottom:10px;">
         <button id="tabCtrl" class="tab-btn active" onclick="switchWorkTab('ctrl')">ควบคุม & ดูค่า</button>
-        <button id="tabPins" class="tab-btn" onclick="switchWorkTab('pins')">ตั้งค่าขา GPIO</button>
+        <button id="tabPins" class="tab-btn" onclick="switchWorkTab('pins')">ตั้งค่าบอร์ด & ขา GPIO</button>
       </div>
 
       <!-- ส่วนแสดงปุ่มควบคุมและค่าเซนเซอร์ -->
@@ -259,8 +264,21 @@
         <div id="inputsContainer" style="margin-top:10px;"></div>
       </div>
 
-      <!-- ส่วนตั้งค่าขา GPIO ของบอร์ดนี้ -->
+      <!-- ส่วนตั้งค่า ID บอร์ด & ขา GPIO -->
       <div id="pinsPanel" class="hidden">
+
+        <!-- เปลี่ยน DEVICE_ID ให้บอร์ดจำลง NVS -->
+        <div class="sub-box">
+          <div style="font-weight:700;font-size:0.85rem;margin-bottom:6px;">🆔 ตั้ง/เปลี่ยนรหัสบอร์ด (NVS)</div>
+          <div style="font-size:0.76rem;color:#64748b;margin-bottom:6px;">
+            ส่งคำสั่งให้บอร์ด <b id="renameFromDev"></b> เปลี่ยนเป็นรหัสใหม่แล้วรีสตาร์ทจำค่าไว้ทันที
+          </div>
+          <div class="row">
+            <input id="newBoardIdInput" class="input" type="text" placeholder="เช่น pump02" style="margin:0;">
+            <button class="btn btn-sm btn-warning" onclick="sendChangeDeviceId()">เปลี่ยน ID บอร์ด</button>
+          </div>
+        </div>
+
         <div style="font-size:0.82rem;color:#475569;margin-bottom:8px;">
           กำหนดขา Output (รีเลย์/สวิตช์) และ Input (รับค่าเซนเซอร์) สำหรับบอร์ด <b id="cfgDevLabel"></b>
         </div>
@@ -500,11 +518,41 @@
     const devId = prompt("ตั้งรหัสบอร์ดใหม่ (เช่น pump02):");
     if (!devId || !devId.trim()) return;
     const clean = devId.trim();
+    if (!/^[a-zA-Z0-9_-]+$/.test(clean)) return alert("ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข - และ _");
     if (devicesMap[clean]) return alert(`มีบอร์ด "${clean}" อยู่แล้ว`);
     const name = prompt("ตั้งชื่อแสดงผล:", "บอร์ด " + clean) || ("บอร์ด " + clean);
     devicesMap[clean] = { name, pins: defaultPins() };
     await db.ref(`accounts/${userId}/devices/${clean}`).set(devicesMap[clean]);
     selectDevice(clean);
+  }
+
+  async function sendChangeDeviceId() {
+    const target = lockedDeviceId || activeDeviceId;
+    const newId = document.getElementById("newBoardIdInput").value.trim();
+    if (!newId) return alert("กรุณากรอกรหัสบอร์ดใหม่ครับ");
+    if (!/^[a-zA-Z0-9_-]+$/.test(newId)) return alert("ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข - และ _");
+    if (newId === target) return alert("รหัสใหม่ซ้ำกับรหัสเดิมครับ");
+    if (devicesMap[newId]) return alert(`มีบอร์ด "${newId}" อยู่ใน ID นี้แล้วครับ`);
+    if (!confirm(`ต้องการส่งคำสั่งเปลี่ยนรหัสบอร์ดจาก "${target}" เป็น "${newId}" ใช่ไหม?\n(บอร์ดจะเซฟลง NVS และรีสตาร์ทอัตโนมัติ)`)) return;
+
+    // 1. ส่งคำสั่งไปที่บอร์ดเดิม
+    sendCmd("SET_DEVICE_ID", { new_id: newId });
+
+    // 2. ย้ายข้อมูลบอร์ดใน Firebase
+    const oldData = devicesMap[target];
+    devicesMap[newId] = oldData;
+    delete devicesMap[target];
+    await db.ref(`accounts/${userId}/devices/${newId}`).set(oldData);
+    await db.ref(`accounts/${userId}/devices/${target}`).remove();
+
+    if (lockedDeviceId === target) {
+      lockedDeviceId = newId;
+      localStorage.setItem("water_locked_dev_" + userId, newId);
+    }
+
+    document.getElementById("newBoardIdInput").value = "";
+    selectDevice(newId);
+    alert(`ส่งคำสั่งเปลี่ยนรหัสเป็น "${newId}" แล้วครับ รอบอร์ดรีสตาร์ทสักครู่`);
   }
 
   function renderCtrlAndPinUI() {
@@ -519,7 +567,6 @@
     Object.keys(pins).forEach(key => {
       const p = pins[key];
 
-      // การ์ดตั้งค่าขา
       const row = document.createElement("div");
       row.className = "io-item row";
       row.innerHTML = `
@@ -533,7 +580,6 @@
       `;
       cfgBox.appendChild(row);
 
-      // การ์ดหน้าควบคุม
       if (p.mode === "OUT") {
         const isOn = !!(lastLiveState.out && lastLiveState.out[p.gpio]);
         const item = document.createElement("div");
@@ -606,6 +652,7 @@
     lastLiveState = { out: {}, in: {} };
     document.getElementById("showDeviceId").textContent = devId;
     document.getElementById("cfgDevLabel").textContent = devId;
+    document.getElementById("renameFromDev").textContent = devId;
     document.getElementById("deviceName").textContent = devicesMap[devId].name || devId;
     const badge = document.getElementById("boardBadge");
     badge.textContent = "⚪ บอร์ด Offline";
@@ -688,7 +735,7 @@
     const targetDev = lockedDeviceId || activeDeviceId;
     const topicCmd = `basssbm/${userId}/${targetDev}/cmd`;
     client.publish(topicCmd, JSON.stringify({ pass: userPass, device_id: targetDev, cmd: action, ...extra }));
-    addLog(`[${targetDev}] ${action}` + (extra.gpio ? ` GPIO${extra.gpio}=${extra.val}` : ""));
+    addLog(`[${targetDev}] ${action}` + (extra.new_id ? ` -> ${extra.new_id}` : (extra.gpio ? ` GPIO${extra.gpio}=${extra.val}` : "")));
   }
 </script>
 </body>
