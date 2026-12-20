@@ -312,10 +312,19 @@
         <button id="tabCfg" class="tab-btn" onclick="switchWorkTab('cfg')">ตั้งค่า</button>
       </div>
 
-      <!-- Output 10 ช่อง + Timer -->
+      <!-- Output: แสดงเฉพาะขาที่ต่อ/เพิ่มเข้ามา -->
       <div id="outPanel">
+        <div class="sub-box">
+          <div style="font-weight:700;font-size:0.84rem;margin-bottom:6px;">➕ เพิ่มช่อง Output ที่ต่อใช้งาน (จาก 10 ขา)</div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <select id="addOutGpio" class="select" style="margin:0;"></select>
+            <input id="addOutName" class="input" type="text" placeholder="ชื่อเช่น ปั๊มน้ำหลัก" style="margin:0;">
+          </div>
+          <button class="btn btn-sm btn-success" style="width:100%;" onclick="addOutputChannel()">+ เพิ่ม Output นี้ลงหน้าจอ</button>
+        </div>
+
         <div class="section-title">
-          <span>🔌 ควบคุม Output (Active LOW)</span>
+          <span>🔌 Output ที่เพิ่มไว้แล้ว (<span id="activeOutCount">0</span>/10)</span>
           <div class="row" style="gap:4px;">
             <button class="btn btn-sm btn-outline" onclick="setAllOutputs(1)">เปิดหมด</button>
             <button class="btn btn-sm btn-outline" onclick="setAllOutputs(0)">ปิดหมด</button>
@@ -530,7 +539,65 @@
   }
   initRuleSelects();
 
-  // อัปเดตตัวเลือกในช่อง "+ เพิ่ม Input" ให้เหลือเฉพาะขาที่ยังไม่ถูกเพิ่ม
+  // อัปเดตตัวเลือกในช่อง "+ เพิ่ม Output"
+  function refreshAddOutSelect() {
+    const sel = document.getElementById("addOutGpio");
+    const activeOuts = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_outputs) || [];
+    sel.innerHTML = "";
+    let availCount = 0;
+    LOCKED_OUT_PINS.forEach((g, i) => {
+      if (!activeOuts.includes(g)) {
+        const o = document.createElement("option");
+        o.value = g;
+        o.textContent = `OUT ${i + 1} (GPIO ${g})`;
+        sel.appendChild(o);
+        availCount++;
+      }
+    });
+    if (availCount === 0) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "เพิ่มครบทั้ง 10 ขาแล้ว";
+      sel.appendChild(o);
+    }
+  }
+
+  async function addOutputChannel() {
+    const sel = document.getElementById("addOutGpio");
+    const gpio = parseInt(sel.value, 10);
+    if (!gpio) return alert("เพิ่มครบทั้ง 10 ขาแล้วครับ");
+
+    const nameInput = document.getElementById("addOutName").value.trim();
+    const idx = LOCKED_OUT_PINS.indexOf(gpio) + 1;
+
+    if (!devicesMap[activeDeviceId].active_outputs) devicesMap[activeDeviceId].active_outputs = [];
+    if (!devicesMap[activeDeviceId].labels) devicesMap[activeDeviceId].labels = {};
+
+    devicesMap[activeDeviceId].active_outputs.push(gpio);
+    if (nameInput) {
+      devicesMap[activeDeviceId].labels[`out_${idx}`] = nameInput;
+    }
+
+    await db.ref(`accounts/${userId}/devices/${activeDeviceId}/active_outputs`).set(devicesMap[activeDeviceId].active_outputs);
+    if (nameInput) {
+      await db.ref(`accounts/${userId}/devices/${activeDeviceId}/labels/out_${idx}`).set(nameInput);
+    }
+
+    document.getElementById("addOutName").value = "";
+    refreshAddOutSelect();
+    renderIO();
+  }
+
+  async function removeOutputChannel(gpio) {
+    const activeOuts = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_outputs) || [];
+    const next = activeOuts.filter(g => g !== gpio);
+    devicesMap[activeDeviceId].active_outputs = next;
+    await db.ref(`accounts/${userId}/devices/${activeDeviceId}/active_outputs`).set(next);
+    refreshAddOutSelect();
+    renderIO();
+  }
+
+  // อัปเดตตัวเลือกในช่อง "+ เพิ่ม Input"
   function refreshAddInSelect() {
     const sel = document.getElementById("addInGpio");
     const activeIns = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_inputs) || [];
@@ -615,7 +682,7 @@
     if (snap.exists()) return alert(`ID "${id}" มีอยู่แล้วครับ`);
 
     const devices = {};
-    devices[firstDev] = { name: "บอร์ด " + firstDev, labels: {}, active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
+    devices[firstDev] = { name: "บอร์ด " + firstDev, labels: {}, active_outputs: [], active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
     await db.ref("accounts/" + id).set({ pass, devices, createdAt: Date.now() });
 
     document.getElementById("espSnippet").textContent =
@@ -657,7 +724,7 @@
 
   function normalizeDevices(data) {
     if (data.devices && Object.keys(data.devices).length > 0) return data.devices;
-    return { pump01: { name: data.deviceName || "ปั๊มน้ำหลัก", labels: {}, active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 } };
+    return { pump01: { name: data.deviceName || "ปั๊มน้ำหลัก", labels: {}, active_outputs: [], active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 } };
   }
 
   function renderDevicePills() {
@@ -712,7 +779,7 @@
     if (!/^[a-zA-Z0-9_-]+$/.test(clean)) return alert("ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข - และ _");
     if (devicesMap[clean]) return alert(`มีบอร์ด "${clean}" อยู่แล้ว`);
     const name = prompt("ตั้งชื่อแสดงผล:", "บอร์ด " + clean) || ("บอร์ด " + clean);
-    devicesMap[clean] = { name, labels: {}, active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
+    devicesMap[clean] = { name, labels: {}, active_outputs: [], active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
     await db.ref(`accounts/${userId}/devices/${clean}`).set(devicesMap[clean]);
     selectDevice(clean);
   }
@@ -764,35 +831,43 @@
     outBox.innerHTML = "";
     inBox.innerHTML = "";
 
-    // Output 10 ช่อง
-    LOCKED_OUT_PINS.forEach((gpio, i) => {
-      const idx = i + 1;
-      const isOn = !!(lastLiveState.out && lastLiveState.out[String(gpio)]);
-      const rem = (lastLiveState.rem && lastLiveState.rem[String(gpio)]) || 0;
-      const name = getLabel("out", idx);
-      const item = document.createElement("div");
-      item.className = "io-item row";
-      item.innerHTML = `
-        <div>
+    // Output: แสดงเฉพาะขาที่ถูกเพิ่มเข้ามาเท่านั้น
+    const activeOuts = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_outputs) || [];
+    document.getElementById("activeOutCount").textContent = activeOuts.length;
+
+    if (activeOuts.length === 0) {
+      outBox.innerHTML = `<div class="empty-msg">ยังไม่มีช่อง Output ที่เพิ่มไว้<br>เลือกขาด้านบนแล้วกด <b>"+ เพิ่ม Output นี้ลงหน้าจอ"</b></div>`;
+    } else {
+      activeOuts.forEach(gpio => {
+        const idx = LOCKED_OUT_PINS.indexOf(gpio) + 1;
+        const isOn = !!(lastLiveState.out && lastLiveState.out[String(gpio)]);
+        const rem = (lastLiveState.rem && lastLiveState.rem[String(gpio)]) || 0;
+        const name = getLabel("out", idx);
+        const item = document.createElement("div");
+        item.className = "io-item row";
+        item.innerHTML = `
           <div>
-            <span class="pin-tag">GPIO ${gpio}</span>
-            <span class="ch-name" onclick="editLabel('out', ${idx})">${name}</span>
+            <div>
+              <span class="pin-tag">GPIO ${gpio}</span>
+              <span class="ch-name" onclick="editLabel('out', ${idx})">${name}</span>
+            </div>
+            <div style="font-size:0.74rem;color:#64748b;">
+              ${isOn ? "กำลังเปิด (ON)" : "ปิดอยู่ (OFF)"}
+              ${rem > 0 ? `<span class="timer-mini"> · ⏱️ เหลือ ${rem} วิ</span>` : ""}
+            </div>
           </div>
-          <div style="font-size:0.74rem;color:#64748b;">
-            ${isOn ? "กำลังเปิด (ON)" : "ปิดอยู่ (OFF)"}
-            ${rem > 0 ? `<span class="timer-mini"> · ⏱️ เหลือ ${rem} วิ</span>` : ""}
+          <div class="row" style="gap:6px;">
+            <button class="btn btn-sm btn-outline" onclick="promptTimer(${gpio}, '${name}')" title="ตั้งเวลา">⏱️</button>
+            <label class="switch">
+              <input type="checkbox" ${isOn ? "checked" : ""} onchange="sendCmd('SET_OUT', { gpio: ${gpio}, val: this.checked ? 1 : 0 })">
+              <span class="slider"></span>
+            </label>
+            <button class="btn btn-sm btn-danger" onclick="removeOutputChannel(${gpio})" title="ลบช่องนี้">ลบ</button>
           </div>
-        </div>
-        <div class="row" style="gap:6px;">
-          <button class="btn btn-sm btn-outline" onclick="promptTimer(${gpio}, '${name}')" title="ตั้งเวลา">⏱️</button>
-          <label class="switch">
-            <input type="checkbox" ${isOn ? "checked" : ""} onchange="sendCmd('SET_OUT', { gpio: ${gpio}, val: this.checked ? 1 : 0 })">
-            <span class="slider"></span>
-          </label>
-        </div>
-      `;
-      outBox.appendChild(item);
-    });
+        `;
+        outBox.appendChild(item);
+      });
+    }
 
     // Input: แสดงเฉพาะขาที่ถูกเพิ่มเข้ามาเท่านั้น
     const activeIns = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_inputs) || [];
@@ -938,6 +1013,7 @@
     document.getElementById("alertBox").classList.add("hidden");
 
     updateLockUI();
+    refreshAddOutSelect();
     refreshAddInSelect();
     renderIO();
     renderRules();
