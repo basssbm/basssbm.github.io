@@ -212,6 +212,16 @@
       align-items: center;
     }
     .timer-mini { font-size: 0.72rem; color: #2563eb; font-weight: 600; }
+    .empty-msg {
+      text-align: center;
+      font-size: 0.82rem;
+      color: #94a3b8;
+      padding: 16px 8px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      margin-top: 8px;
+    }
   </style>
 </head>
 <body>
@@ -285,7 +295,6 @@
         <span id="wifiBadge" class="badge">Wi-Fi: -- dBm</span>
       </div>
 
-      <!-- แจ้งเตือน Dry-Run -->
       <div id="alertBox" class="alert-box hidden">
         <div class="row">
           <span><b>⚠️ Dry-Run Alert:</b> ตัดปั๊มเพราะน้ำไม่ไหล</span>
@@ -315,9 +324,20 @@
         <div id="outputsContainer"></div>
       </div>
 
-      <!-- Input 10 ช่อง -->
+      <!-- Input: แสดงเฉพาะขาที่ต่อ/เพิ่มเข้ามา -->
       <div id="inPanel" class="hidden">
-        <div class="section-title"><span>📡 สถานะ Input (Active LOW / ต่อ GND)</span></div>
+        <div class="sub-box">
+          <div style="font-weight:700;font-size:0.84rem;margin-bottom:6px;">➕ เพิ่มช่อง Input ที่ต่อใช้งาน (จาก 10 ขา)</div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <select id="addInGpio" class="select" style="margin:0;"></select>
+            <input id="addInName" class="input" type="text" placeholder="ชื่อเช่น ลูกลอยน้ำ" style="margin:0;">
+          </div>
+          <button class="btn btn-sm btn-success" style="width:100%;" onclick="addInputChannel()">+ เพิ่ม Input นี้ลงหน้าจอ</button>
+        </div>
+
+        <div class="section-title">
+          <span>📡 Input ที่เพิ่มไว้แล้ว (<span id="activeInCount">0</span>/10)</span>
+        </div>
         <div id="inputsContainer"></div>
       </div>
 
@@ -349,7 +369,6 @@
 
       <!-- ตั้งค่าบอร์ด / พลังงาน / Dry-Run / NVS -->
       <div id="cfgPanel" class="hidden">
-        <!-- จำสถานะหลังไฟดับ -->
         <div class="sub-box row">
           <div>
             <div style="font-weight:700;font-size:0.84rem;">⚡ จำสถานะ Output หลังไฟดับ</div>
@@ -361,7 +380,6 @@
           </label>
         </div>
 
-        <!-- ตั้งค่าสเปกมอเตอร์ (เฟส / แอมป์ / PF) และคำนวณค่าไฟ -->
         <div class="sub-box">
           <div class="row" style="margin-bottom:6px;">
             <span style="font-weight:700;font-size:0.84rem;">💡 สเปกมอเตอร์ & ค่าไฟ (OUT 1)</span>
@@ -412,7 +430,6 @@
           </div>
         </div>
 
-        <!-- เปิด/ปิด Dry-Run -->
         <div class="sub-box row">
           <div>
             <div style="font-weight:700;font-size:0.84rem;">🛡️ Dry-Run Protection (OUT 1 + IN 2)</div>
@@ -424,7 +441,6 @@
           </label>
         </div>
 
-        <!-- เปลี่ยน DEVICE_ID -->
         <div class="sub-box">
           <div style="font-weight:700;font-size:0.84rem;margin-bottom:6px;">🆔 ตั้ง/เปลี่ยนรหัสบอร์ด (NVS)</div>
           <div class="row">
@@ -514,6 +530,64 @@
   }
   initRuleSelects();
 
+  // อัปเดตตัวเลือกในช่อง "+ เพิ่ม Input" ให้เหลือเฉพาะขาที่ยังไม่ถูกเพิ่ม
+  function refreshAddInSelect() {
+    const sel = document.getElementById("addInGpio");
+    const activeIns = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_inputs) || [];
+    sel.innerHTML = "";
+    let availCount = 0;
+    LOCKED_IN_PINS.forEach((g, i) => {
+      if (!activeIns.includes(g)) {
+        const o = document.createElement("option");
+        o.value = g;
+        o.textContent = `IN ${i + 1} (GPIO ${g})`;
+        sel.appendChild(o);
+        availCount++;
+      }
+    });
+    if (availCount === 0) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "เพิ่มครบทั้ง 10 ขาแล้ว";
+      sel.appendChild(o);
+    }
+  }
+
+  async function addInputChannel() {
+    const sel = document.getElementById("addInGpio");
+    const gpio = parseInt(sel.value, 10);
+    if (!gpio) return alert("เพิ่มครบทั้ง 10 ขาแล้วครับ");
+
+    const nameInput = document.getElementById("addInName").value.trim();
+    const idx = LOCKED_IN_PINS.indexOf(gpio) + 1;
+
+    if (!devicesMap[activeDeviceId].active_inputs) devicesMap[activeDeviceId].active_inputs = [];
+    if (!devicesMap[activeDeviceId].labels) devicesMap[activeDeviceId].labels = {};
+
+    devicesMap[activeDeviceId].active_inputs.push(gpio);
+    if (nameInput) {
+      devicesMap[activeDeviceId].labels[`in_${idx}`] = nameInput;
+    }
+
+    await db.ref(`accounts/${userId}/devices/${activeDeviceId}/active_inputs`).set(devicesMap[activeDeviceId].active_inputs);
+    if (nameInput) {
+      await db.ref(`accounts/${userId}/devices/${activeDeviceId}/labels/in_${idx}`).set(nameInput);
+    }
+
+    document.getElementById("addInName").value = "";
+    refreshAddInSelect();
+    renderIO();
+  }
+
+  async function removeInputChannel(gpio) {
+    const activeIns = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_inputs) || [];
+    const next = activeIns.filter(g => g !== gpio);
+    devicesMap[activeDeviceId].active_inputs = next;
+    await db.ref(`accounts/${userId}/devices/${activeDeviceId}/active_inputs`).set(next);
+    refreshAddInSelect();
+    renderIO();
+  }
+
   function switchAuthTab(tab) {
     const isLogin = tab === "login";
     document.getElementById("tabLogin").classList.toggle("active", isLogin);
@@ -541,7 +615,7 @@
     if (snap.exists()) return alert(`ID "${id}" มีอยู่แล้วครับ`);
 
     const devices = {};
-    devices[firstDev] = { name: "บอร์ด " + firstDev, labels: {}, rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
+    devices[firstDev] = { name: "บอร์ด " + firstDev, labels: {}, active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
     await db.ref("accounts/" + id).set({ pass, devices, createdAt: Date.now() });
 
     document.getElementById("espSnippet").textContent =
@@ -583,7 +657,7 @@
 
   function normalizeDevices(data) {
     if (data.devices && Object.keys(data.devices).length > 0) return data.devices;
-    return { pump01: { name: data.deviceName || "ปั๊มน้ำหลัก", labels: {}, rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 } };
+    return { pump01: { name: data.deviceName || "ปั๊มน้ำหลัก", labels: {}, active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 } };
   }
 
   function renderDevicePills() {
@@ -638,7 +712,7 @@
     if (!/^[a-zA-Z0-9_-]+$/.test(clean)) return alert("ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข - และ _");
     if (devicesMap[clean]) return alert(`มีบอร์ด "${clean}" อยู่แล้ว`);
     const name = prompt("ตั้งชื่อแสดงผล:", "บอร์ด " + clean) || ("บอร์ด " + clean);
-    devicesMap[clean] = { name, labels: {}, rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
+    devicesMap[clean] = { name, labels: {}, active_inputs: [], rules: [], phase: 1, amp: 4.0, pf: 0.85, rate: 4.5 };
     await db.ref(`accounts/${userId}/devices/${clean}`).set(devicesMap[clean]);
     selectDevice(clean);
   }
@@ -690,6 +764,7 @@
     outBox.innerHTML = "";
     inBox.innerHTML = "";
 
+    // Output 10 ช่อง
     LOCKED_OUT_PINS.forEach((gpio, i) => {
       const idx = i + 1;
       const isOn = !!(lastLiveState.out && lastLiveState.out[String(gpio)]);
@@ -719,22 +794,33 @@
       outBox.appendChild(item);
     });
 
-    LOCKED_IN_PINS.forEach((gpio, i) => {
-      const idx = i + 1;
-      const raw = (lastLiveState.in && lastLiveState.in[String(gpio)] !== undefined) ? lastLiveState.in[String(gpio)] : null;
-      const item = document.createElement("div");
-      item.className = "io-item row";
-      item.innerHTML = `
-        <div>
-          <span class="pin-tag">GPIO ${gpio}</span>
-          <span class="ch-name" onclick="editLabel('in', ${idx})">${getLabel("in", idx)}</span>
-        </div>
-        <span class="badge ${raw === null ? "" : (raw ? "in-on" : "in-off")}">
-          ${raw === null ? "--" : (raw ? "ACTIVE (1)" : "ปกติ (0)")}
-        </span>
-      `;
-      inBox.appendChild(item);
-    });
+    // Input: แสดงเฉพาะขาที่ถูกเพิ่มเข้ามาเท่านั้น
+    const activeIns = (devicesMap[activeDeviceId] && devicesMap[activeDeviceId].active_inputs) || [];
+    document.getElementById("activeInCount").textContent = activeIns.length;
+
+    if (activeIns.length === 0) {
+      inBox.innerHTML = `<div class="empty-msg">ยังไม่มีช่อง Input ที่เพิ่มไว้<br>เลือกขาด้านบนแล้วกด <b>"+ เพิ่ม Input นี้ลงหน้าจอ"</b></div>`;
+    } else {
+      activeIns.forEach(gpio => {
+        const idx = LOCKED_IN_PINS.indexOf(gpio) + 1;
+        const raw = (lastLiveState.in && lastLiveState.in[String(gpio)] !== undefined) ? lastLiveState.in[String(gpio)] : null;
+        const item = document.createElement("div");
+        item.className = "io-item row";
+        item.innerHTML = `
+          <div>
+            <span class="pin-tag">GPIO ${gpio}</span>
+            <span class="ch-name" onclick="editLabel('in', ${idx})">${getLabel("in", idx)}</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <span class="badge ${raw === null ? "" : (raw ? "in-on" : "in-off")}">
+              ${raw === null ? "--" : (raw ? "ACTIVE (1)" : "ปกติ (0)")}
+            </span>
+            <button class="btn btn-sm btn-danger" onclick="removeInputChannel(${gpio})" title="ลบช่องนี้">ลบ</button>
+          </div>
+        `;
+        inBox.appendChild(item);
+      });
+    }
   }
 
   function renderRules() {
@@ -820,7 +906,6 @@
     const pf    = parseFloat(document.getElementById("motorPf").value) || 0.85;
     const rate  = parseFloat(document.getElementById("elecRate").value) || 4.5;
 
-    // 1 เฟส = 220V * I * PF / 1000 | 3 เฟส = 1.73205 * 380V * I * PF / 1000
     const kw = (phase === 3)
       ? (1.73205 * 380 * amp * pf) / 1000.0
       : (220 * amp * pf) / 1000.0;
@@ -853,6 +938,7 @@
     document.getElementById("alertBox").classList.add("hidden");
 
     updateLockUI();
+    refreshAddInSelect();
     renderIO();
     renderRules();
     updateEnergyUI(0);
