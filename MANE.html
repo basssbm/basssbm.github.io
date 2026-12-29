@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ESP32-S3 Smart IoT</title>
-  <!-- MQTT.js สำหรับเชื่อมต่อผ่าน WebSocket (wss://) -->
   <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -37,38 +36,35 @@
     .nav-btn.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
 
     /* Main Content */
-    .main { flex: 1; padding: 24px; max-width: 900px; margin: 0 auto; width: 100%; padding-bottom: 90px; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .main { flex: 1; padding: 24px; max-width: 960px; margin: 0 auto; width: 100%; padding-bottom: 90px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; }
     .header h1 { font-size: 22px; }
     .status-badge {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-      border-radius: 20px; font-size: 13px; font-weight: 600; background: #fee2e2; color: var(--danger);
+      border-radius: 20px; font-size: 13px; font-weight: 600; background: #fee2e2; color: var(--danger); white-space: nowrap;
     }
     .status-badge.online { background: #dcfce7; color: var(--success); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 
-    /* Pages */
     .page { display: none; }
     .page.active { display: block; }
 
-    /* Cards Grid */
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .section-title { font-size: 15px; font-weight: 700; color: var(--muted); margin: 20px 0 10px; display: flex; justify-content: space-between; align-items: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
     }
-    .card-label { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
-    .card-value { font-size: 32px; font-weight: 700; color: var(--text); }
-    .card-unit { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+    .card-label { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .card-value { font-size: 28px; font-weight: 700; color: var(--text); }
+    .card-unit { font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 4px; }
 
     /* Control Row & Sliding Toggle Switch */
-    .control-row { display: flex; justify-content: space-between; align-items: center; }
-    .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+    .control-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .pin-tag { font-size: 12px; background: #f1f5f9; color: var(--muted); padding: 2px 8px; border-radius: 6px; display: inline-block; margin-top: 4px; }
+    .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
-    .slider {
-      position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
-      transition: 0.25s; border-radius: 34px;
-    }
+    .slider { position: absolute; cursor: pointer; inset: 0; background: #cbd5e1; transition: 0.25s; border-radius: 34px; }
     .slider:before {
       position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
       background: #fff; transition: 0.25s; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
@@ -76,19 +72,32 @@
     input:checked + .slider { background: var(--primary); }
     input:checked + .slider:before { transform: translateX(24px); }
 
-    /* Settings Form */
-    .form-group { margin-bottom: 14px; }
-    .form-group label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-    .form-group input[type="text"] {
+    /* Input Status Pill */
+    .in-badge { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 20px; background: #f1f5f9; color: var(--muted); }
+    .in-badge.high { background: #dcfce7; color: var(--success); }
+
+    /* Forms & Lists */
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type="text"], select {
       width: 100%; padding: 10px 12px; border: 1px solid var(--border);
-      border-radius: 10px; font-size: 14px; outline: none;
+      border-radius: 10px; font-size: 14px; outline: none; background: #fff;
     }
-    .form-group input[type="text"]:focus { border-color: var(--primary); }
+    input[type="text"]:focus, select:focus { border-color: var(--primary); }
     .btn {
-      background: var(--primary); color: #fff; border: none; padding: 12px 20px;
-      border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%;
+      background: var(--primary); color: #fff; border: none; padding: 11px 18px;
+      border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
     }
-    .btn:active { opacity: 0.9; }
+    .btn-del {
+      background: #fee2e2; color: var(--danger); border: none; padding: 6px 10px;
+      border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
+    }
+    .io-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .io-item:last-child { border-bottom: none; }
 
     /* Mobile Bottom Bar */
     @media (max-width: 700px) {
@@ -99,160 +108,25 @@
         border-right: none; border-top: 1px solid var(--border); z-index: 100;
       }
       .brand { display: none; }
-      .nav-btn { flex-direction: column; gap: 4px; font-size: 12px; padding: 8px; justify-content: center; text-align: center; }
+      .nav-btn { flex-direction: column; gap: 3px; font-size: 11px; padding: 8px; justify-content: center; text-align: center; }
       .main { padding: 16px; padding-bottom: 85px; }
     }
   </style>
 </head>
 <body>
 
-  <!-- Navigation Sidebar / Bottom Bar -->
   <nav class="sidebar">
     <div class="brand">ESP32-S3 Hub</div>
     <button class="nav-btn active" onclick="showPage('home', this)">📊 หน้าหลัก</button>
     <button class="nav-btn" onclick="showPage('control', this)">🎛️ ควบคุม</button>
+    <button class="nav-btn" onclick="showPage('io', this)">🔌 จัดการขา I/O</button>
     <button class="nav-btn" onclick="showPage('settings', this)">⚙️ ตั้งค่า MQTT</button>
   </nav>
 
-  <!-- Main Workspace -->
   <main class="main">
     <div class="header">
       <h1 id="pageTitle">ภาพรวมระบบ</h1>
       <div id="connBadge" class="status-badge"><span class="dot"></span><span id="connText">ออฟไลน์</span></div>
     </div>
 
-    <!-- Page 1: Home / Sensors -->
-    <section id="page-home" class="page active">
-      <div class="grid">
-        <div class="card">
-          <div class="card-label">อุณหภูมิ (Temperature)</div>
-          <div class="card-value"><span id="valTemp">--.-</span><span class="card-unit">°C</span></div>
-        </div>
-        <div class="card">
-          <div class="card-label">ความชื้น (Humidity)</div>
-          <div class="card-value"><span id="valHum">--.-</span><span class="card-unit">%</span></div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-label">อัปเดตล่าสุด</div>
-        <div id="lastUpdate" style="font-size:15px; font-weight:500;">รอรับข้อมูลจากบอร์ด...</div>
-      </div>
-    </section>
-
-    <!-- Page 2: Control Relays -->
-    <section id="page-control" class="page">
-      <div class="grid">
-        <div class="card">
-          <div class="control-row">
-            <div>
-              <div style="font-weight:600; font-size:16px;">รีเลย์ 1 (Relay 1)</div>
-              <div class="card-label" id="relay1State">สถานะ: ปิด</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="relay1Toggle" onchange="toggleRelay(this.checked)">
-              <span class="slider"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Page 3: MQTT Settings -->
-    <section id="page-settings" class="page">
-      <div class="card">
-        <div class="form-group">
-          <label>MQTT Broker URL (ต้องใช้ wss:// บน GitHub)</label>
-          <input type="text" id="cfgBroker" value="wss://broker.emqx.io:8084/mqtt">
-        </div>
-        <div class="form-group">
-          <label>Sensor Topic (รับค่าจาก ESP32-S3)</label>
-          <input type="text" id="cfgSub" value="myhome/esp32s3_01/sensor">
-        </div>
-        <div class="form-group">
-          <label>Command Topic (สั่งเปิด-ปิดรีเลย์)</label>
-          <input type="text" id="cfgPub" value="myhome/esp32s3_01/relay/set">
-        </div>
-        <button class="btn" onclick="saveAndConnect()">บันทึกและเชื่อมต่อ</button>
-      </div>
-    </section>
-  </main>
-
-  <script>
-    let client = null;
-    const titles = { home: 'ภาพรวมระบบ', control: 'ควบคุมอุปกรณ์', settings: 'ตั้งค่าเชื่อมต่อ' };
-
-    function showPage(id, btn) {
-      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('page-' + id).classList.add('active');
-      btn.classList.add('active');
-      document.getElementById('pageTitle').textContent = titles[id];
-    }
-
-    function setStatus(online, text) {
-      const badge = document.getElementById('connBadge');
-      badge.className = 'status-badge' + (online ? ' online' : '');
-      document.getElementById('connText').textContent = text;
-    }
-
-    function connectMQTT() {
-      const url = document.getElementById('cfgBroker').value.trim();
-      const subTopic = document.getElementById('cfgSub').value.trim();
-
-      if (client) { client.end(true); client = null; }
-      setStatus(false, 'กำลังเชื่อมต่อ...');
-
-      client = mqtt.connect(url, {
-        clientId: 'web_' + Math.random().toString(16).substring(2, 10),
-        clean: true,
-        reconnectPeriod: 3000
-      });
-
-      client.on('connect', () => {
-        setStatus(true, 'เชื่อมต่อแล้ว');
-        client.subscribe(subTopic);
-      });
-
-      client.on('message', (topic, message) => {
-        if (topic === subTopic) {
-          try {
-            const data = JSON.parse(message.toString());
-            if (data.temp !== undefined) document.getElementById('valTemp').textContent = Number(data.temp).toFixed(1);
-            if (data.hum !== undefined) document.getElementById('valHum').textContent = Number(data.hum).toFixed(1);
-            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('th-TH');
-          } catch (e) { console.log('JSON Error:', e); }
-        }
-      });
-
-      client.on('offline', () => setStatus(false, 'ขาดการเชื่อมต่อ'));
-      client.on('error', () => setStatus(false, 'เชื่อมต่อผิดพลาด'));
-    }
-
-    function saveAndConnect() {
-      localStorage.setItem('esp_broker', document.getElementById('cfgBroker').value.trim());
-      localStorage.setItem('esp_sub', document.getElementById('cfgSub').value.trim());
-      localStorage.setItem('esp_pub', document.getElementById('cfgPub').value.trim());
-      connectMQTT();
-      showPage('home', document.querySelectorAll('.nav-btn')[0]);
-    }
-
-    function toggleRelay(isOn) {
-      const pubTopic = document.getElementById('cfgPub').value.trim();
-      document.getElementById('relay1State').textContent = 'สถานะ: ' + (isOn ? 'เปิด' : 'ปิด');
-      if (client && client.connected) {
-        client.publish(pubTopic, isOn ? 'ON' : 'OFF');
-      } else {
-        alert('ยังไม่ได้เชื่อมต่อ MQTT Broker');
-      }
-    }
-
-    // โหลดค่าที่เคยบันทึกไว้และเชื่อมต่ออัตโนมัติ
-    window.addEventListener('DOMContentLoaded', () => {
-      if (localStorage.getItem('esp_broker')) document.getElementById('cfgBroker').value = localStorage.getItem('esp_broker');
-      if (localStorage.getItem('esp_sub')) document.getElementById('cfgSub').value = localStorage.getItem('esp_sub');
-      if (localStorage.getItem('esp_pub')) document.getElementById('cfgPub').value = localStorage.getItem('esp_pub');
-      connectMQTT();
-    });
-  </script>
-</body>
-</html>
+    <!-- Page 1
