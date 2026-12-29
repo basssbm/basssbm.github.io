@@ -129,4 +129,249 @@
       <div id="connBadge" class="status-badge"><span class="dot"></span><span id="connText">ออฟไลน์</span></div>
     </div>
 
-    <!-- Page 1
+    <!-- Page 1: Home -->
+    <section id="page-home" class="page active">
+      <div class="grid">
+        <div class="card">
+          <div class="card-label">อุณหภูมิ (Temperature)</div>
+          <div class="card-value"><span id="valTemp">--.-</span><span class="card-unit">°C</span></div>
+        </div>
+        <div class="card">
+          <div class="card-label">ความชื้น (Humidity)</div>
+          <div class="card-value"><span id="valHum">--.-</span><span class="card-unit">%</span></div>
+        </div>
+      </div>
+
+      <div class="section-title">สถานะอินพุต (Inputs) <span id="inCountHome">0/10</span></div>
+      <div id="inputGrid" class="grid"></div>
+    </section>
+
+    <!-- Page 2: Control -->
+    <section id="page-control" class="page">
+      <div class="section-title" style="margin-top:0;">อุปกรณ์เอาต์พุต (Outputs) <span id="outCountCtrl">0/10</span></div>
+      <div id="outputGrid" class="grid"></div>
+    </section>
+
+    <!-- Page 3: Manage I/O -->
+    <section id="page-io" class="page">
+      <div class="card" style="margin-bottom:16px;">
+        <div style="font-weight:700; margin-bottom:12px;">เพิ่มอุปกรณ์ใหม่ (เลือกขา GPIO ของ ESP32-S3)</div>
+        <div class="form-row">
+          <div style="flex:2; min-width:160px;">
+            <label style="font-size:12px; color:var(--muted);">ชื่ออุปกรณ์</label>
+            <input type="text" id="newName" placeholder="เช่น ปั๊มน้ำ, ไฟหน้าบ้าน, เซนเซอร์ประตู">
+          </div>
+          <div style="flex:1; min-width:120px;">
+            <label style="font-size:12px; color:var(--muted);">ประเภท</label>
+            <select id="newType">
+              <option value="out">Output (สั่งงาน)</option>
+              <option value="in">Input (อ่านค่า)</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width:110px;">
+            <label style="font-size:12px; color:var(--muted);">ขา GPIO</label>
+            <select id="newPin"></select>
+          </div>
+        </div>
+        <button class="btn" style="margin-top:12px; width:100%;" onclick="addDevice()">+ เพิ่มอุปกรณ์</button>
+      </div>
+
+      <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+        <div class="card">
+          <div style="font-weight:700; margin-bottom:8px;">รายการ Output (<span id="outCountList">0</span>/10)</div>
+          <div id="outManageList"></div>
+        </div>
+        <div class="card">
+          <div style="font-weight:700; margin-bottom:8px;">รายการ Input (<span id="inCountList">0</span>/10)</div>
+          <div id="inManageList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Page 4: MQTT Settings -->
+    <section id="page-settings" class="page">
+      <div class="card">
+        <div class="form-group">
+          <label>MQTT Broker URL (ต้องใช้ wss:// บน GitHub)</label>
+          <input type="text" id="cfgBroker" value="wss://broker.emqx.io:8084/mqtt">
+        </div>
+        <div class="form-group">
+          <label>Sensor & Input Topic (รับค่าจาก ESP32-S3)</label>
+          <input type="text" id="cfgSub" value="myhome/esp32s3_01/sensor">
+        </div>
+        <div class="form-group">
+          <label>Output Command Topic (สั่งเปิด-ปิดขา Output)</label>
+          <input type="text" id="cfgPub" value="myhome/esp32s3_01/relay/set">
+        </div>
+        <button class="btn" style="width:100%;" onclick="saveAndConnect()">บันทึกและเชื่อมต่อ</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ESP32S3_PINS = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 47, 48];
+    const MAX_IO = 10;
+
+    let client = null;
+    let devices = null;
+    try {
+      devices = JSON.parse(localStorage.getItem('esp_devices'));
+    } catch (e) { devices = null; }
+    if (!devices || !Array.isArray(devices.out) || !Array.isArray(devices.in)) {
+      devices = {
+        out: [{ name: 'รีเลย์ 1', pin: 4, state: false }],
+        in:  [{ name: 'เซนเซอร์ 1', pin: 1, val: 0 }]
+      };
+    }
+
+    const titles = { home: 'ภาพรวมระบบ', control: 'ควบคุมอุปกรณ์', io: 'จัดการขา Input / Output', settings: 'ตั้งค่าเชื่อมต่อ' };
+
+    function showPage(id, btn) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('page-' + id).classList.add('active');
+      btn.classList.add('active');
+      document.getElementById('pageTitle').textContent = titles[id];
+    }
+
+    function saveDevices() {
+      localStorage.setItem('esp_devices', JSON.stringify(devices));
+      renderAll();
+    }
+
+    function addDevice() {
+      const name = document.getElementById('newName').value.trim();
+      const type = document.getElementById('newType').value;
+      const pin  = Number(document.getElementById('newPin').value);
+
+      if (!name) return alert('กรุณาใส่ชื่ออุปกรณ์');
+      if (devices[type].length >= MAX_IO) return alert('เพิ่มได้สูงสุด ' + MAX_IO + ' รายการ');
+      if (devices.out.some(d => d.pin === pin) || devices.in.some(d => d.pin === pin)) {
+        return alert('ขา GPIO ' + pin + ' ถูกใช้งานไปแล้ว');
+      }
+
+      devices[type].push(type === 'out' ? { name, pin, state: false } : { name, pin, val: 0 });
+      document.getElementById('newName').value = '';
+      saveDevices();
+    }
+
+    function removeDevice(type, index) {
+      devices[type].splice(index, 1);
+      saveDevices();
+    }
+
+    function toggleOutput(index, isOn) {
+      devices.out[index].state = isOn;
+      saveDevices();
+
+      const pubTopic = document.getElementById('cfgPub').value.trim();
+      const payload = JSON.stringify({ pin: devices.out[index].pin, state: isOn ? 1 : 0 });
+      if (client && client.connected) {
+        client.publish(pubTopic, payload);
+      } else {
+        alert('ยังไม่ได้เชื่อมต่อ MQTT Broker');
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('inCountHome').textContent = devices.in.length + '/' + MAX_IO;
+      document.getElementById('outCountCtrl').textContent = devices.out.length + '/' + MAX_IO;
+      document.getElementById('inCountList').textContent = devices.in.length;
+      document.getElementById('outCountList').textContent = devices.out.length;
+
+      const inGrid = document.getElementById('inputGrid');
+      inGrid.innerHTML = devices.in.length ? devices.in.map(d =>
+        '<div class="card"><div class="control-row"><div><div style="font-weight:600;">' + d.name +
+        '</div><span class="pin-tag">GPIO ' + d.pin + '</span></div>' +
+        '<span class="in-badge ' + (d.val ? 'high' : '') + '">' + (d.val ? 'HIGH (1)' : 'LOW (0)') + '</span></div></div>'
+      ).join('') : '<div class="card" style="color:var(--muted);">ยังไม่มีรายการ Input</div>';
+
+      const outGrid = document.getElementById('outputGrid');
+      outGrid.innerHTML = devices.out.length ? devices.out.map((d, i) =>
+        '<div class="card"><div class="control-row"><div><div style="font-weight:600;">' + d.name +
+        '</div><span class="pin-tag">GPIO ' + d.pin + ' · ' + (d.state ? 'เปิด' : 'ปิด') + '</span></div>' +
+        '<label class="switch"><input type="checkbox" ' + (d.state ? 'checked' : '') +
+        ' onchange="toggleOutput(' + i + ', this.checked)"><span class="slider"></span></label></div></div>'
+      ).join('') : '<div class="card" style="color:var(--muted);">ยังไม่มีรายการ Output</div>';
+
+      document.getElementById('outManageList').innerHTML = devices.out.map((d, i) =>
+        '<div class="io-item"><div><b>' + d.name + '</b> <span class="pin-tag">GPIO ' + d.pin +
+        '</span></div><button class="btn-del" onclick="removeDevice(\'out\', ' + i + ')">ลบ</button></div>'
+      ).join('') || '<div style="color:var(--muted); font-size:13px;">ว่าง</div>';
+
+      document.getElementById('inManageList').innerHTML = devices.in.map((d, i) =>
+        '<div class="io-item"><div><b>' + d.name + '</b> <span class="pin-tag">GPIO ' + d.pin +
+        '</span></div><button class="btn-del" onclick="removeDevice(\'in\', ' + i + ')">ลบ</button></div>'
+      ).join('') || '<div style="color:var(--muted); font-size:13px;">ว่าง</div>';
+    }
+
+    function setStatus(online, text) {
+      const badge = document.getElementById('connBadge');
+      badge.className = 'status-badge' + (online ? ' online' : '');
+      document.getElementById('connText').textContent = text;
+    }
+
+    function connectMQTT() {
+      if (typeof mqtt === 'undefined') {
+        setStatus(false, 'โหลด MQTT ไม่สำเร็จ');
+        return;
+      }
+      const url = document.getElementById('cfgBroker').value.trim();
+      const subTopic = document.getElementById('cfgSub').value.trim();
+
+      if (client) { client.end(true); client = null; }
+      setStatus(false, 'กำลังเชื่อมต่อ...');
+
+      client = mqtt.connect(url, {
+        clientId: 'web_' + Math.random().toString(16).substring(2, 10),
+        clean: true,
+        reconnectPeriod: 3000
+      });
+
+      client.on('connect', function() {
+        setStatus(true, 'เชื่อมต่อแล้ว');
+        client.subscribe(subTopic);
+      });
+
+      client.on('message', function(topic, message) {
+        if (topic === subTopic) {
+          try {
+            const data = JSON.parse(message.toString());
+            if (data.temp !== undefined) document.getElementById('valTemp').textContent = Number(data.temp).toFixed(1);
+            if (data.hum !== undefined) document.getElementById('valHum').textContent = Number(data.hum).toFixed(1);
+            if (data.inputs) {
+              devices.in.forEach(function(d) {
+                if (data.inputs[d.pin] !== undefined) d.val = Number(data.inputs[d.pin]) ? 1 : 0;
+              });
+              renderAll();
+            }
+          } catch (e) { console.log('JSON Error:', e); }
+        }
+      });
+
+      client.on('offline', function() { setStatus(false, 'ขาดการเชื่อมต่อ'); });
+      client.on('error', function() { setStatus(false, 'เชื่อมต่อผิดพลาด'); });
+    }
+
+    function saveAndConnect() {
+      localStorage.setItem('esp_broker', document.getElementById('cfgBroker').value.trim());
+      localStorage.setItem('esp_sub', document.getElementById('cfgSub').value.trim());
+      localStorage.setItem('esp_pub', document.getElementById('cfgPub').value.trim());
+      connectMQTT();
+      showPage('home', document.querySelectorAll('.nav-btn')[0]);
+    }
+
+    window.addEventListener('DOMContentLoaded', function() {
+      const pinSelect = document.getElementById('newPin');
+      pinSelect.innerHTML = ESP32S3_PINS.map(p => '<option value="' + p + '">GPIO ' + p + '</option>').join('');
+
+      if (localStorage.getItem('esp_broker')) document.getElementById('cfgBroker').value = localStorage.getItem('esp_broker');
+      if (localStorage.getItem('esp_sub')) document.getElementById('cfgSub').value = localStorage.getItem('esp_sub');
+      if (localStorage.getItem('esp_pub')) document.getElementById('cfgPub').value = localStorage.getItem('esp_pub');
+
+      renderAll();
+      connectMQTT();
+    });
+  </script>
+</body>
+</html>
