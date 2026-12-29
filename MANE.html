@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ESP32-S3 Smart IoT</title>
   <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
-  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <style>
     :root {
@@ -25,10 +23,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    /* Auth / Login Screen */
-    .auth-wrap {
-      display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px;
-    }
+    /* Auth Screen */
+    .auth-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
     .auth-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
       padding: 28px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(15,23,42,0.06);
@@ -37,26 +33,26 @@
     .auth-sub { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 20px; }
     .auth-err { color: var(--danger); font-size: 13px; margin-bottom: 10px; text-align: center; min-height: 18px; }
 
-    /* App Layout */
+    /* App Shell */
     .app-shell { display: none; min-height: 100vh; }
     .app-shell.visible { display: flex; }
 
     .sidebar {
-      width: 220px; background: var(--surface); border-right: 1px solid var(--border);
+      width: 225px; background: var(--surface); border-right: 1px solid var(--border);
       padding: 20px 14px; display: flex; flex-direction: column; gap: 6px;
     }
-    .brand { font-size: 18px; font-weight: 700; color: var(--primary); margin-bottom: 16px; padding-left: 10px; }
+    .brand { font-size: 18px; font-weight: 700; color: var(--primary); margin-bottom: 14px; padding-left: 10px; }
     .nav-btn {
-      display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px;
-      border: none; background: transparent; color: var(--muted); font-size: 15px;
+      display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px;
+      border: none; background: transparent; color: var(--muted); font-size: 14px;
       border-radius: 10px; cursor: pointer; text-align: left; transition: 0.2s;
     }
     .nav-btn:hover { background: var(--bg); color: var(--text); }
     .nav-btn.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
     .nav-logout { margin-top: auto; color: var(--danger); }
 
-    .main { flex: 1; padding: 24px; max-width: 960px; margin: 0 auto; width: 100%; padding-bottom: 90px; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; }
+    .main { flex: 1; padding: 24px; max-width: 980px; margin: 0 auto; width: 100%; padding-bottom: 95px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
     .header h1 { font-size: 22px; }
     .status-badge {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
@@ -65,10 +61,18 @@
     .status-badge.online { background: #dcfce7; color: var(--success); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 
+    /* Active Board Selector Bar */
+    .board-bar {
+      display: flex; align-items: center; gap: 10px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .board-bar label { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .board-bar select { flex: 1; min-width: 180px; padding: 8px 10px; }
+
     .page { display: none; }
     .page.active { display: block; }
 
-    .section-title { font-size: 15px; font-weight: 700; color: var(--muted); margin: 20px 0 10px; display: flex; justify-content: space-between; align-items: center; }
+    .section-title { font-size: 14px; font-weight: 700; color: var(--muted); margin: 18px 0 10px; display: flex; justify-content: space-between; align-items: center; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -96,7 +100,7 @@
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
     .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
-    input[type="text"], input[type="email"], input[type="password"], select {
+    input[type="text"], input[type="password"], select {
       width: 100%; padding: 10px 12px; border: 1px solid var(--border);
       border-radius: 10px; font-size: 14px; outline: none; background: #fff;
     }
@@ -105,60 +109,61 @@
       background: var(--primary); color: #fff; border: none; padding: 11px 18px;
       border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%;
     }
-    .btn-outline {
-      background: transparent; color: var(--primary); border: 1px solid var(--primary);
-      margin-top: 8px;
-    }
+    .btn-sm { width: auto; padding: 8px 14px; font-size: 13px; }
+    .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); margin-top: 8px; }
     .btn-del {
       background: #fee2e2; color: var(--danger); border: none; padding: 6px 10px;
       border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
     }
-    .io-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 0; border-bottom: 1px solid var(--border);
-    }
+    .io-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
     .io-item:last-child { border-bottom: none; }
+
+    .empty-box {
+      background: var(--surface); border: 1px dashed #cbd5e1; border-radius: var(--radius);
+      padding: 28px; text-align: center; color: var(--muted);
+    }
 
     @media (max-width: 700px) {
       .app-shell.visible { flex-direction: column; }
       .sidebar {
         position: fixed; bottom: 0; left: 0; right: 0; width: 100%;
-        flex-direction: row; justify-content: space-around; padding: 8px;
+        flex-direction: row; justify-content: space-around; padding: 6px;
         border-right: none; border-top: 1px solid var(--border); z-index: 100;
       }
       .brand, .nav-logout { display: none; }
-      .nav-btn { flex-direction: column; gap: 3px; font-size: 11px; padding: 8px; justify-content: center; text-align: center; }
+      .nav-btn { flex-direction: column; gap: 2px; font-size: 10px; padding: 6px 4px; justify-content: center; text-align: center; }
       .main { padding: 16px; padding-bottom: 85px; }
     }
   </style>
 </head>
 <body>
 
-  <!-- หน้าจอ Login / สมัครสมาชิก -->
+  <!-- Login Screen -->
   <div id="authScreen" class="auth-wrap">
     <div class="auth-card">
       <div class="auth-title">ESP32-S3 Smart IoT</div>
-      <div class="auth-sub" id="authModeText">เข้าสู่ระบบเพื่อควบคุมอุปกรณ์ของคุณ</div>
+      <div class="auth-sub">1 ID คุมได้หลายบอร์ด · ตั้งชื่อผู้ใช้ (ID) อะไรก็ได้</div>
       <div class="form-group">
-        <label>อีเมล (Email)</label>
-        <input type="email" id="authEmail" placeholder="name@example.com">
+        <label>ชื่อผู้ใช้ / ID</label>
+        <input type="text" id="authUser" placeholder="เช่น bas, home1, pump01">
       </div>
       <div class="form-group">
         <label>รหัสผ่าน (Password)</label>
-        <input type="password" id="authPass" placeholder="อย่างน้อย 6 ตัวอักษร">
+        <input type="password" id="authPass" placeholder="กรอกรหัสผ่าน">
       </div>
       <div id="authError" class="auth-err"></div>
-      <button class="btn" id="btnLogin" onclick="handleLogin()">เข้าสู่ระบบ</button>
-      <button class="btn btn-outline" onclick="handleRegister()">สมัครสมาชิกใหม่</button>
+      <button class="btn" onclick="handleLogin()">เข้าสู่ระบบ</button>
+      <button class="btn btn-outline" onclick="handleRegister()">สมัครบัญชีใหม่</button>
     </div>
   </div>
 
-  <!-- หน้า Dashboard หลัก (แสดงหลังล็อกอิน) -->
+  <!-- App Shell -->
   <div id="appShell" class="app-shell">
     <nav class="sidebar">
       <div class="brand">ESP32-S3 Hub</div>
       <button class="nav-btn active" onclick="showPage('home', this)">📊 หน้าหลัก</button>
       <button class="nav-btn" onclick="showPage('control', this)">🎛️ ควบคุม</button>
+      <button class="nav-btn" onclick="showPage('boards', this)">🧩 จัดการบอร์ด</button>
       <button class="nav-btn" onclick="showPage('io', this)">🔌 จัดการขา I/O</button>
       <button class="nav-btn" onclick="showPage('settings', this)">⚙️ ตั้งค่า MQTT</button>
       <button class="nav-btn nav-logout" onclick="handleLogout()">🚪 ออกจากระบบ</button>
@@ -173,21 +178,32 @@
         <div id="connBadge" class="status-badge"><span class="dot"></span><span id="connText">ออฟไลน์</span></div>
       </div>
 
+      <!-- Board Selector Bar -->
+      <div class="board-bar">
+        <label>บอร์ดที่ใช้งาน:</label>
+        <select id="boardSelect" onchange="selectBoard(this.value)"></select>
+        <button class="btn btn-sm" onclick="showPage('boards', document.querySelectorAll('.nav-btn')[2])">+ เพิ่มบอร์ด</button>
+      </div>
+
       <!-- Page 1: Home -->
       <section id="page-home" class="page active">
-        <div class="grid">
-          <div class="card">
-            <div class="card-label">อุณหภูมิ (Temperature)</div>
-            <div class="card-value"><span id="valTemp">--.-</span><span class="card-unit">°C</span></div>
-          </div>
-          <div class="card">
-            <div class="card-label">ความชื้น (Humidity)</div>
-            <div class="card-value"><span id="valHum">--.-</span><span class="card-unit">%</span></div>
-          </div>
+        <div id="homeNoBoard" class="empty-box" style="display:none;">
+          ยังไม่มีบอร์ดในบัญชีนี้<br>กดปุ่ม <b>"+ เพิ่มบอร์ด"</b> ด้านบนเพื่อเพิ่ม ESP32-S3 บอร์ดแรกของคุณ
         </div>
-
-        <div class="section-title">สถานะอินพุต (Inputs) <span id="inCountHome">0/10</span></div>
-        <div id="inputGrid" class="grid"></div>
+        <div id="homeContent">
+          <div class="grid">
+            <div class="card">
+              <div class="card-label">อุณหภูมิ (Temperature)</div>
+              <div class="card-value"><span id="valTemp">--.-</span><span class="card-unit">°C</span></div>
+            </div>
+            <div class="card">
+              <div class="card-label">ความชื้น (Humidity)</div>
+              <div class="card-value"><span id="valHum">--.-</span><span class="card-unit">%</span></div>
+            </div>
+          </div>
+          <div class="section-title">สถานะอินพุต (Inputs) <span id="inCountHome">0/10</span></div>
+          <div id="inputGrid" class="grid"></div>
+        </div>
       </section>
 
       <!-- Page 2: Control -->
@@ -196,43 +212,69 @@
         <div id="outputGrid" class="grid"></div>
       </section>
 
-      <!-- Page 3: Manage I/O -->
-      <section id="page-io" class="page">
+      <!-- Page 3: Manage Boards -->
+      <section id="page-boards" class="page">
         <div class="card" style="margin-bottom:16px;">
-          <div style="font-weight:700; margin-bottom:12px;">เพิ่มอุปกรณ์ใหม่ (ซิงค์ลงฐานข้อมูลอัตโนมัติ)</div>
+          <div style="font-weight:700; margin-bottom:12px;">เพิ่มบอร์ด ESP32-S3 ใหม่</div>
           <div class="form-row">
-            <div style="flex:2; min-width:160px;">
-              <label style="font-size:12px; color:var(--muted);">ชื่ออุปกรณ์</label>
-              <input type="text" id="newName" placeholder="เช่น ปั๊มน้ำ, ไฟหน้าบ้าน">
+            <div style="flex:1; min-width:160px;">
+              <label style="font-size:12px; color:var(--muted);">Board ID (ภาษาอังกฤษ/ตัวเลข ไม่มีเว้นวรรค)</label>
+              <input type="text" id="newBoardId" placeholder="เช่น esp32s3_01, pump_room">
             </div>
-            <div style="flex:1; min-width:120px;">
-              <label style="font-size:12px; color:var(--muted);">ประเภท</label>
-              <select id="newType">
-                <option value="out">Output (สั่งงาน)</option>
-                <option value="in">Input (อ่านค่า)</option>
-              </select>
-            </div>
-            <div style="flex:1; min-width:110px;">
-              <label style="font-size:12px; color:var(--muted);">ขา GPIO</label>
-              <select id="newPin"></select>
+            <div style="flex:1; min-width:160px;">
+              <label style="font-size:12px; color:var(--muted);">ชื่อแสดงผล</label>
+              <input type="text" id="newBoardName" placeholder="เช่น บอร์ดปั๊มน้ำ, โรงจอดรถ">
             </div>
           </div>
-          <button class="btn" style="margin-top:12px;" onclick="addDevice()">+ เพิ่มอุปกรณ์</button>
+          <button class="btn" style="margin-top:12px;" onclick="addBoard()">+ เพิ่มบอร์ดเข้าระบบ</button>
         </div>
 
-        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
-          <div class="card">
-            <div style="font-weight:700; margin-bottom:8px;">รายการ Output (<span id="outCountList">0</span>/10)</div>
-            <div id="outManageList"></div>
+        <div class="card">
+          <div style="font-weight:700; margin-bottom:8px;">รายการบอร์ดทั้งหมด (<span id="boardCount">0</span>)</div>
+          <div id="boardManageList"></div>
+        </div>
+      </section>
+
+      <!-- Page 4: Manage I/O -->
+      <section id="page-io" class="page">
+        <div id="ioNoBoard" class="empty-box" style="display:none;">กรุณาเพิ่มหรือเลือกบอร์ดก่อนจัดการขา I/O</div>
+        <div id="ioContent">
+          <div class="card" style="margin-bottom:16px;">
+            <div style="font-weight:700; margin-bottom:12px;">เพิ่มอุปกรณ์ให้บอร์ด: <span id="ioBoardLabel" style="color:var(--primary);">-</span></div>
+            <div class="form-row">
+              <div style="flex:2; min-width:160px;">
+                <label style="font-size:12px; color:var(--muted);">ชื่ออุปกรณ์</label>
+                <input type="text" id="newName" placeholder="เช่น ปั๊มน้ำ, ไฟหน้าบ้าน">
+              </div>
+              <div style="flex:1; min-width:120px;">
+                <label style="font-size:12px; color:var(--muted);">ประเภท</label>
+                <select id="newType">
+                  <option value="out">Output (สั่งงาน)</option>
+                  <option value="in">Input (อ่านค่า)</option>
+                </select>
+              </div>
+              <div style="flex:1; min-width:110px;">
+                <label style="font-size:12px; color:var(--muted);">ขา GPIO</label>
+                <select id="newPin"></select>
+              </div>
+            </div>
+            <button class="btn" style="margin-top:12px;" onclick="addDevice()">+ เพิ่มอุปกรณ์</button>
           </div>
-          <div class="card">
-            <div style="font-weight:700; margin-bottom:8px;">รายการ Input (<span id="inCountList">0</span>/10)</div>
-            <div id="inManageList"></div>
+
+          <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+            <div class="card">
+              <div style="font-weight:700; margin-bottom:8px;">รายการ Output (<span id="outCountList">0</span>/10)</div>
+              <div id="outManageList"></div>
+            </div>
+            <div class="card">
+              <div style="font-weight:700; margin-bottom:8px;">รายการ Input (<span id="inCountList">0</span>/10)</div>
+              <div id="inManageList"></div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Page 4: MQTT Settings -->
+      <!-- Page 5: MQTT Settings -->
       <section id="page-settings" class="page">
         <div class="card">
           <div class="form-group">
@@ -240,14 +282,14 @@
             <input type="text" id="cfgBroker" value="wss://broker.emqx.io:8084/mqtt">
           </div>
           <div class="form-group">
-            <label>Sensor & Input Topic</label>
-            <input type="text" id="cfgSub" value="myhome/esp32s3_01/sensor">
+            <label>Sensor & Input Topic (ของบอร์ดที่เลือก)</label>
+            <input type="text" id="cfgSub" placeholder="myhome/esp32s3_01/sensor">
           </div>
           <div class="form-group">
-            <label>Output Command Topic</label>
-            <input type="text" id="cfgPub" value="myhome/esp32s3_01/relay/set">
+            <label>Output Command Topic (ของบอร์ดที่เลือก)</label>
+            <input type="text" id="cfgPub" placeholder="myhome/esp32s3_01/relay/set">
           </div>
-          <button class="btn" onclick="saveAndConnect()">บันทึกและเชื่อมต่อ</button>
+          <button class="btn" onclick="saveMqttSettings()">บันทึกและเชื่อมต่อบอร์ดนี้</button>
           <button class="btn btn-outline" style="color:var(--danger); border-color:var(--danger); margin-top:16px;" onclick="handleLogout()">ออกจากระบบ</button>
         </div>
       </section>
@@ -255,7 +297,6 @@
   </div>
 
   <script>
-    // Firebase Configuration (BAMMIMESV)
     const firebaseConfig = {
       apiKey: "AIzaSyBsiTAlQ3FW929Gah11wB8pVBKgvNOAoZA",
       authDomain: "bammimesv.firebaseapp.com",
@@ -270,165 +311,261 @@
     const ESP32S3_PINS = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 47, 48];
     const MAX_IO = 10;
 
-    let auth = null, db = null, currentUser = null, client = null;
-    let devices = {
-      out: [{ name: 'รีเลย์ 1', pin: 4, state: false }],
-      in:  [{ name: 'เซนเซอร์ 1', pin: 1, val: 0 }]
-    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
 
-    if (typeof firebase !== 'undefined') {
-      firebase.initializeApp(firebaseConfig);
-      auth = firebase.auth();
-      db   = firebase.database();
+    let currentUserId = null;
+    let boards = {};
+    let activeBoardId = null;
+    let client = null;
+    let liveValues = {}; // เก็บ temp/hum แยกตามบอร์ด
 
-      auth.onAuthStateChanged(function(user) {
-        if (user) {
-          currentUser = user;
-          enterApp(user.email);
-          listenUserDatabase(user.uid);
-        } else {
-          currentUser = null;
-          document.getElementById('authScreen').style.display = 'flex';
-          document.getElementById('appShell').classList.remove('visible');
-        }
-      });
+    function sanitizeId(raw) {
+      return raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
     }
 
-    function setAuthError(msg) {
-      document.getElementById('authError').textContent = msg;
+    async function hashPassword(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    function handleLogin() {
-      const email = document.getElementById('authEmail').value.trim();
-      const pass  = document.getElementById('authPass').value;
-      if (!email || !pass) return setAuthError('กรุณากรอกอีเมลและรหัสผ่าน');
-      setAuthError('');
+    function setAuthError(msg) { document.getElementById('authError').textContent = msg; }
 
-      auth.signInWithEmailAndPassword(email, pass)
-        .catch(e => setAuthError('เข้าสู่ระบบไม่สำเร็จ: ' + e.message));
+    async function handleRegister() {
+      const userId = sanitizeId(document.getElementById('authUser').value);
+      const pass   = document.getElementById('authPass').value;
+      if (!userId) return setAuthError('กรุณาตั้งชื่อผู้ใช้ (ภาษาอังกฤษหรือตัวเลข)');
+      if (pass.length < 4) return setAuthError('รหัสผ่านอย่างน้อย 4 ตัวอักษร');
+      setAuthError('กำลังตรวจสอบ...');
+
+      try {
+        const ref = db.ref('accounts/' + userId);
+        const snap = await ref.once('value');
+        if (snap.exists()) return setAuthError('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว');
+        const passHash = await hashPassword(pass);
+        await ref.set({ passHash: passHash, boards: {} });
+        setAuthError('');
+        loginSuccess(userId);
+      } catch (e) { setAuthError('สมัครไม่สำเร็จ: ' + e.message); }
     }
 
-    function handleRegister() {
-      const email = document.getElementById('authEmail').value.trim();
-      const pass  = document.getElementById('authPass').value;
-      if (!email || pass.length < 6) return setAuthError('ใช้อีเมลจริงและรหัสผ่านอย่างน้อย 6 ตัวอักษร');
-      setAuthError('');
+    async function handleLogin() {
+      const userId = sanitizeId(document.getElementById('authUser').value);
+      const pass   = document.getElementById('authPass').value;
+      if (!userId || !pass) return setAuthError('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
+      setAuthError('กำลังเข้าสู่ระบบ...');
 
-      auth.createUserWithEmailAndPassword(email, pass)
-        .catch(e => setAuthError('สมัครไม่สำเร็จ: ' + e.message));
+      try {
+        const snap = await db.ref('accounts/' + userId).once('value');
+        if (!snap.exists()) return setAuthError('ไม่พบบัญชีนี้ กรุณากด "สมัครบัญชีใหม่" ก่อน');
+        const data = snap.val();
+        const passHash = await hashPassword(pass);
+        if (data.passHash !== passHash && data.password !== pass) return setAuthError('รหัสผ่านไม่ถูกต้อง');
+        setAuthError('');
+        loginSuccess(userId);
+      } catch (e) { setAuthError('เข้าสู่ระบบไม่สำเร็จ: ' + e.message); }
+    }
+
+    function loginSuccess(userId) {
+      currentUserId = userId;
+      localStorage.setItem('esp_login_user', userId);
+      document.getElementById('authScreen').style.display = 'none';
+      document.getElementById('appShell').classList.add('visible');
+      document.getElementById('userLabel').textContent = 'บัญชี: ' + userId;
+      listenBoards(userId);
     }
 
     function handleLogout() {
       if (client) { client.end(true); client = null; }
-      if (auth) auth.signOut();
+      if (currentUserId) db.ref('accounts/' + currentUserId + '/boards').off();
+      currentUserId = null; boards = {}; activeBoardId = null;
+      localStorage.removeItem('esp_login_user');
+      document.getElementById('authScreen').style.display = 'flex';
+      document.getElementById('appShell').classList.remove('visible');
     }
 
-    function enterApp(email) {
-      document.getElementById('authScreen').style.display = 'none';
-      document.getElementById('appShell').classList.add('visible');
-      document.getElementById('userLabel').textContent = 'ผู้ใช้: ' + email;
+    function listenBoards(userId) {
+      db.ref('accounts/' + userId + '/boards').on('value', function(snap) {
+        boards = snap.val() || {};
+        const ids = Object.keys(boards);
+        if (!ids.length) {
+          activeBoardId = null;
+        } else if (!activeBoardId || !boards[activeBoardId]) {
+          activeBoardId = ids[0];
+        }
+        renderBoardSelector();
+        renderAll();
+        syncMqttForm();
+        connectMQTT();
+      });
+    }
+
+    function renderBoardSelector() {
+      const sel = document.getElementById('boardSelect');
+      const ids = Object.keys(boards);
+      if (!ids.length) {
+        sel.innerHTML = '<option value="">-- ยังไม่มีบอร์ด --</option>';
+        return;
+      }
+      sel.innerHTML = ids.map(id =>
+        '<option value="' + id + '"' + (id === activeBoardId ? ' selected' : '') + '>' +
+        (boards[id].name || id) + ' (' + id + ')</option>'
+      ).join('');
+    }
+
+    function selectBoard(id) {
+      if (!id || !boards[id]) return;
+      activeBoardId = id;
+      syncMqttForm();
       renderAll();
       connectMQTT();
     }
 
-    function listenUserDatabase(uid) {
-      if (!db) return;
-      db.ref('users/' + uid + '/devices').on('value', function(snap) {
-        const val = snap.val();
-        if (val) {
-          devices = { out: val.out || [], in: val.in || [] };
-          renderAll();
-        }
-      });
-      db.ref('users/' + uid + '/mqtt').once('value', function(snap) {
-        const m = snap.val();
-        if (m) {
-          if (m.broker) document.getElementById('cfgBroker').value = m.broker;
-          if (m.sub)    document.getElementById('cfgSub').value = m.sub;
-          if (m.pub)    document.getElementById('cfgPub').value = m.pub;
-          connectMQTT();
-        }
-      });
+    function addBoard() {
+      const id   = sanitizeId(document.getElementById('newBoardId').value);
+      const name = document.getElementById('newBoardName').value.trim() || id;
+      if (!id) return alert('กรุณากรอก Board ID (ภาษาอังกฤษหรือตัวเลข)');
+      if (boards[id]) return alert('มี Board ID นี้อยู่แล้ว');
+
+      const newBoard = {
+        name: name,
+        mqtt: {
+          broker: 'wss://broker.emqx.io:8084/mqtt',
+          sub: 'myhome/' + id + '/sensor',
+          pub: 'myhome/' + id + '/relay/set'
+        },
+        devices: { out: [], in: [] }
+      };
+      activeBoardId = id;
+      document.getElementById('newBoardId').value = '';
+      document.getElementById('newBoardName').value = '';
+      db.ref('accounts/' + currentUserId + '/boards/' + id).set(newBoard);
     }
 
-    function saveDevices() {
-      if (db && currentUser) {
-        db.ref('users/' + currentUser.uid + '/devices').set(devices);
-      }
-      renderAll();
+    function removeBoard(id) {
+      if (!confirm('ต้องการลบบอร์ด "' + (boards[id].name || id) + '" ใช่ไหม?')) return;
+      db.ref('accounts/' + currentUserId + '/boards/' + id).remove();
     }
 
-    function showPage(id, btn) {
-      const titles = { home: 'ภาพรวมระบบ', control: 'ควบคุมอุปกรณ์', io: 'จัดการขา Input / Output', settings: 'ตั้งค่าเชื่อมต่อ' };
-      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('page-' + id).classList.add('active');
-      btn.classList.add('active');
-      document.getElementById('pageTitle').textContent = titles[id];
+    function getActiveDevices() {
+      if (!activeBoardId || !boards[activeBoardId]) return { out: [], in: [] };
+      const d = boards[activeBoardId].devices || {};
+      return { out: d.out || [], in: d.in || [] };
+    }
+
+    function saveActiveDevices(dev) {
+      if (!currentUserId || !activeBoardId) return;
+      db.ref('accounts/' + currentUserId + '/boards/' + activeBoardId + '/devices').set(dev);
     }
 
     function addDevice() {
+      if (!activeBoardId) return alert('กรุณาเพิ่มบอร์ดก่อน');
       const name = document.getElementById('newName').value.trim();
       const type = document.getElementById('newType').value;
       const pin  = Number(document.getElementById('newPin').value);
-
       if (!name) return alert('กรุณาใส่ชื่ออุปกรณ์');
-      if (devices[type].length >= MAX_IO) return alert('เพิ่มได้สูงสุด ' + MAX_IO + ' รายการ');
-      if (devices.out.some(d => d.pin === pin) || devices.in.some(d => d.pin === pin)) {
-        return alert('ขา GPIO ' + pin + ' ถูกใช้งานไปแล้ว');
+
+      const dev = getActiveDevices();
+      if (dev[type].length >= MAX_IO) return alert('เพิ่มได้สูงสุด ' + MAX_IO + ' รายการต่อบอร์ด');
+      if (dev.out.some(d => d.pin === pin) || dev.in.some(d => d.pin === pin)) {
+        return alert('ขา GPIO ' + pin + ' ถูกใช้งานไปแล้วในบอร์ดนี้');
       }
 
-      devices[type].push(type === 'out' ? { name, pin, state: false } : { name, pin, val: 0 });
+      dev[type].push(type === 'out' ? { name, pin, state: false } : { name, pin, val: 0 });
       document.getElementById('newName').value = '';
-      saveDevices();
+      saveActiveDevices(dev);
     }
 
     function removeDevice(type, index) {
-      devices[type].splice(index, 1);
-      saveDevices();
+      const dev = getActiveDevices();
+      dev[type].splice(index, 1);
+      saveActiveDevices(dev);
     }
 
     function toggleOutput(index, isOn) {
-      devices.out[index].state = isOn;
-      saveDevices();
+      const dev = getActiveDevices();
+      dev.out[index].state = isOn;
+      saveActiveDevices(dev);
 
-      const pubTopic = document.getElementById('cfgPub').value.trim();
-      const payload = JSON.stringify({ pin: devices.out[index].pin, state: isOn ? 1 : 0 });
-      if (client && client.connected) {
-        client.publish(pubTopic, payload);
-      } else {
-        alert('ยังไม่ได้เชื่อมต่อ MQTT Broker');
-      }
+      const m = (boards[activeBoardId] && boards[activeBoardId].mqtt) || {};
+      const pubTopic = m.pub || ('myhome/' + activeBoardId + '/relay/set');
+      const payload = JSON.stringify({ pin: dev.out[index].pin, state: isOn ? 1 : 0 });
+      if (client && client.connected) client.publish(pubTopic, payload);
+      else alert('ยังไม่ได้เชื่อมต่อ MQTT Broker');
     }
 
     function renderAll() {
-      document.getElementById('inCountHome').textContent = devices.in.length + '/' + MAX_IO;
-      document.getElementById('outCountCtrl').textContent = devices.out.length + '/' + MAX_IO;
-      document.getElementById('inCountList').textContent = devices.in.length;
-      document.getElementById('outCountList').textContent = devices.out.length;
+      const ids = Object.keys(boards);
+      document.getElementById('boardCount').textContent = ids.length;
+      document.getElementById('boardManageList').innerHTML = ids.length ? ids.map(id =>
+        '<div class="io-item"><div><b>' + (boards[id].name || id) + '</b> <span class="pin-tag">' + id + '</span></div>' +
+        '<div style="display:flex;gap:6px;"><button class="btn btn-sm" onclick="selectBoard(\'' + id + '\')">เลือก</button>' +
+        '<button class="btn-del" onclick="removeBoard(\'' + id + '\')">ลบ</button></div></div>'
+      ).join('') : '<div style="color:var(--muted);font-size:13px;">ยังไม่มีบอร์ด กดเพิ่มด้านบนได้เลย</div>';
 
-      document.getElementById('inputGrid').innerHTML = devices.in.length ? devices.in.map(d =>
+      const hasBoard = Boolean(activeBoardId && boards[activeBoardId]);
+      document.getElementById('homeNoBoard').style.display = hasBoard ? 'none' : 'block';
+      document.getElementById('homeContent').style.display = hasBoard ? 'block' : 'none';
+      document.getElementById('ioNoBoard').style.display   = hasBoard ? 'none' : 'block';
+      document.getElementById('ioContent').style.display   = hasBoard ? 'block' : 'none';
+
+      if (!hasBoard) {
+        document.getElementById('outputGrid').innerHTML = '<div class="empty-box">ยังไม่มีบอร์ด</div>';
+        return;
+      }
+
+      document.getElementById('ioBoardLabel').textContent = (boards[activeBoardId].name || activeBoardId);
+      const lv = liveValues[activeBoardId] || {};
+      document.getElementById('valTemp').textContent = lv.temp !== undefined ? Number(lv.temp).toFixed(1) : '--.-';
+      document.getElementById('valHum').textContent  = lv.hum  !== undefined ? Number(lv.hum).toFixed(1)  : '--.-';
+
+      const dev = getActiveDevices();
+      document.getElementById('inCountHome').textContent = dev.in.length + '/' + MAX_IO;
+      document.getElementById('outCountCtrl').textContent = dev.out.length + '/' + MAX_IO;
+      document.getElementById('inCountList').textContent = dev.in.length;
+      document.getElementById('outCountList').textContent = dev.out.length;
+
+      document.getElementById('inputGrid').innerHTML = dev.in.length ? dev.in.map(d =>
         '<div class="card"><div class="control-row"><div><div style="font-weight:600;">' + d.name +
         '</div><span class="pin-tag">GPIO ' + d.pin + '</span></div>' +
         '<span class="in-badge ' + (d.val ? 'high' : '') + '">' + (d.val ? 'HIGH (1)' : 'LOW (0)') + '</span></div></div>'
       ).join('') : '<div class="card" style="color:var(--muted);">ยังไม่มีรายการ Input</div>';
 
-      document.getElementById('outputGrid').innerHTML = devices.out.length ? devices.out.map((d, i) =>
+      document.getElementById('outputGrid').innerHTML = dev.out.length ? dev.out.map((d, i) =>
         '<div class="card"><div class="control-row"><div><div style="font-weight:600;">' + d.name +
         '</div><span class="pin-tag">GPIO ' + d.pin + ' · ' + (d.state ? 'เปิด' : 'ปิด') + '</span></div>' +
         '<label class="switch"><input type="checkbox" ' + (d.state ? 'checked' : '') +
         ' onchange="toggleOutput(' + i + ', this.checked)"><span class="slider"></span></label></div></div>'
       ).join('') : '<div class="card" style="color:var(--muted);">ยังไม่มีรายการ Output</div>';
 
-      document.getElementById('outManageList').innerHTML = devices.out.map((d, i) =>
+      document.getElementById('outManageList').innerHTML = dev.out.map((d, i) =>
         '<div class="io-item"><div><b>' + d.name + '</b> <span class="pin-tag">GPIO ' + d.pin +
         '</span></div><button class="btn-del" onclick="removeDevice(\'out\', ' + i + ')">ลบ</button></div>'
       ).join('') || '<div style="color:var(--muted); font-size:13px;">ว่าง</div>';
 
-      document.getElementById('inManageList').innerHTML = devices.in.map((d, i) =>
+      document.getElementById('inManageList').innerHTML = dev.in.map((d, i) =>
         '<div class="io-item"><div><b>' + d.name + '</b> <span class="pin-tag">GPIO ' + d.pin +
         '</span></div><button class="btn-del" onclick="removeDevice(\'in\', ' + i + ')">ลบ</button></div>'
       ).join('') || '<div style="color:var(--muted); font-size:13px;">ว่าง</div>';
+    }
+
+    function syncMqttForm() {
+      if (!activeBoardId || !boards[activeBoardId]) return;
+      const m = boards[activeBoardId].mqtt || {};
+      document.getElementById('cfgBroker').value = m.broker || 'wss://broker.emqx.io:8084/mqtt';
+      document.getElementById('cfgSub').value    = m.sub || ('myhome/' + activeBoardId + '/sensor');
+      document.getElementById('cfgPub').value    = m.pub || ('myhome/' + activeBoardId + '/relay/set');
+    }
+
+    function saveMqttSettings() {
+      if (!currentUserId || !activeBoardId) return alert('กรุณาเพิ่มบอร์ดก่อน');
+      const m = {
+        broker: document.getElementById('cfgBroker').value.trim(),
+        sub:    document.getElementById('cfgSub').value.trim(),
+        pub:    document.getElementById('cfgPub').value.trim()
+      };
+      db.ref('accounts/' + currentUserId + '/boards/' + activeBoardId + '/mqtt').set(m);
+      showPage('home', document.querySelectorAll('.nav-btn')[0]);
     }
 
     function setStatus(online, text) {
@@ -437,9 +574,12 @@
     }
 
     function connectMQTT() {
+      if (!activeBoardId || !boards[activeBoardId]) { setStatus(false, 'ยังไม่เลือกบอร์ด'); return; }
       if (typeof mqtt === 'undefined') return setStatus(false, 'โหลด MQTT ไม่สำเร็จ');
-      const url = document.getElementById('cfgBroker').value.trim();
-      const subTopic = document.getElementById('cfgSub').value.trim();
+
+      const m = boards[activeBoardId].mqtt || {};
+      const url = m.broker || 'wss://broker.emqx.io:8084/mqtt';
+      const subTopic = m.sub || ('myhome/' + activeBoardId + '/sensor');
 
       if (client) { client.end(true); client = null; }
       setStatus(false, 'กำลังเชื่อมต่อ...');
@@ -456,40 +596,39 @@
       });
 
       client.on('message', function(topic, message) {
-        if (topic === subTopic) {
-          try {
-            const data = JSON.parse(message.toString());
-            if (data.temp !== undefined) document.getElementById('valTemp').textContent = Number(data.temp).toFixed(1);
-            if (data.hum !== undefined) document.getElementById('valHum').textContent = Number(data.hum).toFixed(1);
-            if (data.inputs) {
-              devices.in.forEach(function(d) {
-                if (data.inputs[d.pin] !== undefined) d.val = Number(data.inputs[d.pin]) ? 1 : 0;
-              });
-              renderAll();
-            }
-          } catch (e) {}
-        }
+        if (topic !== subTopic) return;
+        try {
+          const data = JSON.parse(message.toString());
+          if (!liveValues[activeBoardId]) liveValues[activeBoardId] = {};
+          if (data.temp !== undefined) liveValues[activeBoardId].temp = data.temp;
+          if (data.hum  !== undefined) liveValues[activeBoardId].hum  = data.hum;
+          if (data.inputs) {
+            const dev = getActiveDevices();
+            dev.in.forEach(d => {
+              if (data.inputs[d.pin] !== undefined) d.val = Number(data.inputs[d.pin]) ? 1 : 0;
+            });
+          }
+          renderAll();
+        } catch (e) {}
       });
 
       client.on('offline', function() { setStatus(false, 'ขาดการเชื่อมต่อ'); });
       client.on('error', function() { setStatus(false, 'เชื่อมต่อผิดพลาด'); });
     }
 
-    function saveAndConnect() {
-      const m = {
-        broker: document.getElementById('cfgBroker').value.trim(),
-        sub: document.getElementById('cfgSub').value.trim(),
-        pub: document.getElementById('cfgPub').value.trim()
-      };
-      if (db && currentUser) {
-        db.ref('users/' + currentUser.uid + '/mqtt').set(m);
-      }
-      connectMQTT();
-      showPage('home', document.querySelectorAll('.nav-btn')[0]);
+    function showPage(id, btn) {
+      const titles = { home: 'ภาพรวมระบบ', control: 'ควบคุมอุปกรณ์', boards: 'จัดการบอร์ด ESP32-S3', io: 'จัดการขา Input / Output', settings: 'ตั้งค่าเชื่อมต่อ' };
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('page-' + id).classList.add('active');
+      btn.classList.add('active');
+      document.getElementById('pageTitle').textContent = titles[id];
     }
 
     window.addEventListener('DOMContentLoaded', function() {
       document.getElementById('newPin').innerHTML = ESP32S3_PINS.map(p => '<option value="' + p + '">GPIO ' + p + '</option>').join('');
+      const savedUser = localStorage.getItem('esp_login_user');
+      if (savedUser) loginSuccess(savedUser);
     });
   </script>
 </body>
