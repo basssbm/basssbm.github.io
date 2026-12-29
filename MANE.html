@@ -67,7 +67,7 @@
       border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 18px; flex-wrap: wrap;
     }
     .board-bar label { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-    .board-bar select { flex: 1; min-width: 180px; padding: 8px 10px; }
+    .board-bar select { flex: 1; min-width: 160px; padding: 8px 10px; }
 
     .page { display: none; }
     .page.active { display: block; }
@@ -178,10 +178,13 @@
         <div id="connBadge" class="status-badge"><span class="dot"></span><span id="connText">ออฟไลน์</span></div>
       </div>
 
-      <!-- Board Selector Bar -->
+      <!-- Board Selector Bar + LWT Online/Offline Badge -->
       <div class="board-bar">
         <label>บอร์ดที่ใช้งาน:</label>
         <select id="boardSelect" onchange="selectBoard(this.value)"></select>
+        <span id="boardStatusBadge" class="status-badge" style="font-size:12px; padding:5px 10px;">
+          <span class="dot"></span><span id="boardStatusText">บอร์ดออฟไลน์</span>
+        </span>
         <button class="btn btn-sm" onclick="showPage('boards', document.querySelectorAll('.nav-btn')[2])">+ เพิ่มบอร์ด</button>
       </div>
 
@@ -358,6 +361,12 @@
 
     function setAuthError(msg) { document.getElementById('authError').textContent = msg; }
 
+    function setBoardOnlineStatus(isOnline) {
+      const badge = document.getElementById('boardStatusBadge');
+      badge.className = 'status-badge' + (isOnline ? ' online' : '');
+      document.getElementById('boardStatusText').textContent = isOnline ? 'บอร์ดออนไลน์' : 'บอร์ดออฟไลน์';
+    }
+
     async function handleRegister() {
       const userId = sanitizeId(document.getElementById('authUser').value);
       const pass   = document.getElementById('authPass').value;
@@ -446,6 +455,7 @@
     function selectBoard(id) {
       if (!id || !boards[id]) return;
       activeBoardId = id;
+      setBoardOnlineStatus(false);
       syncMqttForm();
       renderAll();
       connectMQTT();
@@ -637,6 +647,7 @@
       if (!activeBoardId || !boards[activeBoardId]) {
         connectedBoardId = null;
         setStatus(false, 'ยังไม่เลือกบอร์ด');
+        setBoardOnlineStatus(false);
         return;
       }
       if (typeof mqtt === 'undefined') return setStatus(false, 'โหลด MQTT ไม่สำเร็จ');
@@ -645,9 +656,11 @@
       const m = boards[activeBoardId].mqtt || {};
       const url = m.broker || 'wss://broker.emqx.io:8084/mqtt';
       const subTopic = m.sub || ('myhome/' + activeBoardId + '/sensor');
+      const statusTopic = 'myhome/' + activeBoardId + '/status';
 
       if (client) { client.end(true); client = null; }
       setStatus(false, 'กำลังเชื่อมต่อ...');
+      setBoardOnlineStatus(false);
 
       client = mqtt.connect(url, {
         clientId: 'web_' + Math.random().toString(16).substring(2, 10),
@@ -658,9 +671,14 @@
       client.on('connect', function() {
         setStatus(true, 'เชื่อมต่อแล้ว');
         client.subscribe(subTopic);
+        client.subscribe(statusTopic);
       });
 
       client.on('message', function(topic, message) {
+        if (topic === statusTopic) {
+          setBoardOnlineStatus(message.toString() === 'online');
+          return;
+        }
         if (topic !== subTopic) return;
         try {
           const data = JSON.parse(message.toString());
@@ -677,8 +695,8 @@
         } catch (e) {}
       });
 
-      client.on('offline', function() { setStatus(false, 'ขาดการเชื่อมต่อ'); });
-      client.on('error', function() { setStatus(false, 'เชื่อมต่อผิดพลาด'); });
+      client.on('offline', function() { setStatus(false, 'ขาดการเชื่อมต่อ'); setBoardOnlineStatus(false); });
+      client.on('error', function() { setStatus(false, 'เชื่อมต่อผิดพลาด'); setBoardOnlineStatus(false); });
     }
 
     function showPage(id, btn) {
