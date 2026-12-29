@@ -317,8 +317,9 @@
     let currentUserId = null;
     let boards = {};
     let activeBoardId = null;
+    let connectedBoardId = null;
     let client = null;
-    let liveValues = {}; // เก็บ temp/hum แยกตามบอร์ด
+    let liveValues = {};
 
     function sanitizeId(raw) {
       return raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -378,7 +379,7 @@
     function handleLogout() {
       if (client) { client.end(true); client = null; }
       if (currentUserId) db.ref('accounts/' + currentUserId + '/boards').off();
-      currentUserId = null; boards = {}; activeBoardId = null;
+      currentUserId = null; boards = {}; activeBoardId = null; connectedBoardId = null;
       localStorage.removeItem('esp_login_user');
       document.getElementById('authScreen').style.display = 'flex';
       document.getElementById('appShell').classList.remove('visible');
@@ -396,7 +397,10 @@
         renderBoardSelector();
         renderAll();
         syncMqttForm();
-        connectMQTT();
+
+        if (activeBoardId !== connectedBoardId) {
+          connectMQTT();
+        }
       });
     }
 
@@ -484,14 +488,18 @@
 
     function toggleOutput(index, isOn) {
       const dev = getActiveDevices();
-      dev.out[index].state = isOn;
-      saveActiveDevices(dev);
-
       const m = (boards[activeBoardId] && boards[activeBoardId].mqtt) || {};
       const pubTopic = m.pub || ('myhome/' + activeBoardId + '/relay/set');
       const payload = JSON.stringify({ pin: dev.out[index].pin, state: isOn ? 1 : 0 });
-      if (client && client.connected) client.publish(pubTopic, payload);
-      else alert('ยังไม่ได้เชื่อมต่อ MQTT Broker');
+
+      if (client && client.connected) {
+        client.publish(pubTopic, payload);
+      } else {
+        alert('ยังไม่ได้เชื่อมต่อ MQTT Broker');
+      }
+
+      dev.out[index].state = isOn;
+      saveActiveDevices(dev);
     }
 
     function renderAll() {
@@ -565,6 +573,8 @@
         pub:    document.getElementById('cfgPub').value.trim()
       };
       db.ref('accounts/' + currentUserId + '/boards/' + activeBoardId + '/mqtt').set(m);
+      connectedBoardId = null;
+      connectMQTT();
       showPage('home', document.querySelectorAll('.nav-btn')[0]);
     }
 
@@ -574,9 +584,14 @@
     }
 
     function connectMQTT() {
-      if (!activeBoardId || !boards[activeBoardId]) { setStatus(false, 'ยังไม่เลือกบอร์ด'); return; }
+      if (!activeBoardId || !boards[activeBoardId]) {
+        connectedBoardId = null;
+        setStatus(false, 'ยังไม่เลือกบอร์ด');
+        return;
+      }
       if (typeof mqtt === 'undefined') return setStatus(false, 'โหลด MQTT ไม่สำเร็จ');
 
+      connectedBoardId = activeBoardId;
       const m = boards[activeBoardId].mqtt || {};
       const url = m.broker || 'wss://broker.emqx.io:8084/mqtt';
       const subTopic = m.sub || ('myhome/' + activeBoardId + '/sensor');
